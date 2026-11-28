@@ -1,5 +1,8 @@
 import { applyDecorators } from '@nestjs/common';
-import { IsRequiredText } from '../../../common/validators/text.validators';
+import {
+  IsRequiredText,
+  MatchesName,
+} from '../../../common/validators/text.validators';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -10,20 +13,10 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import {
-  DATE_PATTERN,
-  NAME_PATTERN,
-} from '../constants/cat-validation.constants';
+import { DATE_PATTERN } from '../constants/cat-validation.constants';
 
 export function IsCatName(): PropertyDecorator {
-  return applyDecorators(
-    IsRequiredText(),
-    MaxLength(100),
-    Matches(NAME_PATTERN, {
-      message:
-        'name can only contain letters, spaces, hyphens, apostrophes and periods',
-    }),
-  );
+  return applyDecorators(IsRequiredText(), MaxLength(100), MatchesName());
 }
 
 export function IsCatDate(field: string): PropertyDecorator {

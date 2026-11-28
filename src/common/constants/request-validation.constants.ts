@@ -1,0 +1,5 @@
+export const PERSON_NAME_MAX_LENGTH = 100;
+export const EMAIL_MAX_LENGTH = 254;
+export const MESSAGE_MAX_LENGTH = 2000;
+export const INTERNAL_NOTES_MAX_LENGTH = 5000;
+export const SEARCH_MAX_LENGTH = 100;

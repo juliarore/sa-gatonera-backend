@@ -1,11 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsBoolean,
-  IsEnum,
-  IsOptional,
-  IsUUID,
-  ValidateIf,
-} from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional, IsUUID } from 'class-validator';
 import {
   ActivityLevel,
   CatGender,
@@ -21,10 +15,7 @@ import {
   IsRequiredText,
   NullableText,
 } from '../../../../common/validators/text.validators';
-
-function WhenPresent(): PropertyDecorator {
-  return ValidateIf((_object, value) => value !== undefined);
-}
+import { WhenPresent } from '../../../../common/validators/presence.validators';
 
 export class UpdateCatDto {
   @ApiPropertyOptional({ maxLength: 100, example: 'Nala' })

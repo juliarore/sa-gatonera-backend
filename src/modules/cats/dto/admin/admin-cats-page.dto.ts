@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { AdminPageDto } from '../../../../common/dto/admin-page.dto';
 import { AgeGroup, CatGender, CatStatus } from '../../enums';
 
 export class AdminCatListItemDto {
@@ -59,19 +60,7 @@ export class AdminCatListItemDto {
   coverImageAlt: string | null;
 }
 
-export class AdminCatsPageDto {
+export class AdminCatsPageDto extends AdminPageDto {
   @ApiProperty({ type: [AdminCatListItemDto] })
   items: AdminCatListItemDto[];
-
-  @ApiProperty()
-  total: number;
-
-  @ApiProperty()
-  page: number;
-
-  @ApiProperty()
-  limit: number;
-
-  @ApiProperty()
-  totalPages: number;
 }

@@ -1,24 +1,16 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import {
-  IsEnum,
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  Min,
-} from 'class-validator';
-import { AdminCatsSort, AgeGroup, CatStatus, SortDirection } from '../../enums';
+import { IsEnum, IsIn, IsOptional, IsString } from 'class-validator';
+import { AdminPageQueryDto } from '../../../../common/dto/admin-page-query.dto';
+import { SortDirection } from '../../../../common/enums/sort-direction.enum';
+import { Trim } from '../../../../common/validators/text.validators';
+import { AdminCatsSort, AgeGroup, CatStatus } from '../../enums';
 
-export class AdminCatsQueryDto {
+export class AdminCatsQueryDto extends AdminPageQueryDto {
   @ApiPropertyOptional({
     description: 'Search by name (partial, case-insensitive)',
   })
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Trim()
   @IsString()
   search?: string;
 
@@ -70,19 +62,4 @@ export class AdminCatsQueryDto {
   @IsOptional()
   @IsEnum(SortDirection)
   dir?: SortDirection;
-
-  @ApiPropertyOptional({ minimum: 1, default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page: number = 1;
-
-  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 10 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(50)
-  limit: number = 10;
 }

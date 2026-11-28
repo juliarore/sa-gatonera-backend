@@ -20,6 +20,7 @@ import {
   CompatibleWith,
   PublicCatsSort,
 } from '../../enums';
+import { Trim } from '../../../../common/validators/text.validators';
 
 const toList = ({ value }: { value: unknown }) =>
   typeof value === 'string'
@@ -120,9 +121,7 @@ export class PublicCatsPageQueryDto {
     description: 'Search by name (partial, case and accent insensitive)',
   })
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Trim()
   @IsString()
   @MaxLength(50)
   search?: string;

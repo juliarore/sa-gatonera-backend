@@ -128,6 +128,10 @@ export class AdminCatsController {
   @ApiNoContentResponse({ description: 'Cat deleted' })
   @ApiBadRequestResponse({ description: 'Invalid id' })
   @ApiNotFoundResponse({ description: 'No cat exists with this id' })
+  @ApiConflictResponse({
+    description:
+      'The cat has adoption requests and cannot be deleted (code CAT_HAS_ADOPTION_REQUESTS)',
+  })
   remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.catsService.deleteForAdmin(id);
   }

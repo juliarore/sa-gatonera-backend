@@ -5,8 +5,3 @@ export enum AdminCatsSort {
   STATUS = 'status',
   VISIBILITY = 'visibility',
 }
-
-export enum SortDirection {
-  ASC = 'asc',
-  DESC = 'desc',
-}

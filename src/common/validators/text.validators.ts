@@ -1,6 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
+import { NAME_PATTERN } from '../constants/name.constants';
 
 export function Trim(): PropertyDecorator {
   return Transform(({ value }: { value: unknown }) =>
@@ -20,4 +21,11 @@ export function NullableText(): PropertyDecorator {
     ),
     IsString(),
   );
+}
+
+export function MatchesName(): PropertyDecorator {
+  return Matches(NAME_PATTERN, {
+    message:
+      '$property can only contain letters, spaces, hyphens, apostrophes and periods',
+  });
 }

@@ -1,0 +1,149 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Brackets, Repository } from 'typeorm';
+import { SortDirection } from '../../common/enums/sort-direction.enum';
+import { SortOrder } from '../../common/types/sort-order.type';
+import { toAdminPage } from '../../common/utils/admin-page';
+import { escapeLike } from '../../common/utils/escape-like';
+import { resolveSortOrder } from '../../common/utils/sort-order';
+import { AdminContactRequestDetailDto } from './dto/admin/admin-contact-request-detail.dto';
+import { AdminContactRequestsPageDto } from './dto/admin/admin-contact-requests-page.dto';
+import { AdminContactRequestsQueryDto } from './dto/admin/admin-contact-requests-query.dto';
+import { UpdateContactRequestDto } from './dto/admin/update-contact-request.dto';
+import { ContactRequestReceiptDto } from './dto/public/contact-request-receipt.dto';
+import { CreateContactRequestDto } from './dto/public/create-contact-request.dto';
+import { ContactRequest } from './entities/contact-request.entity';
+import { AdminContactRequestsSort } from './enums';
+import {
+  toAdminContactRequestDetailDto,
+  toAdminContactRequestListItemDto,
+} from './mappers/contact-request.mapper';
+
+const ADMIN_CONTACT_REQUESTS_ORDER: Record<
+  AdminContactRequestsSort,
+  [string, SortOrder]
+> = {
+  [AdminContactRequestsSort.CREATED_AT]: ['(request.createdAt)', 'ASC'],
+  [AdminContactRequestsSort.NAME]: [
+    "lower(concat_ws(' ', request.firstName, request.lastName))",
+    'ASC',
+  ],
+  [AdminContactRequestsSort.STATUS]: [
+    "CASE request.status WHEN 'pending' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END",
+    'ASC',
+  ],
+  [AdminContactRequestsSort.SUBJECT]: ['(request.subject::text)', 'ASC'],
+};
+
+@Injectable()
+export class ContactRequestsService {
+  constructor(
+    @InjectRepository(ContactRequest)
+    private readonly contactRequestsRepository: Repository<ContactRequest>,
+  ) {}
+
+  async create(
+    dto: CreateContactRequestDto,
+  ): Promise<ContactRequestReceiptDto> {
+    const { website, privacyAccepted: _privacyAccepted, ...fields } = dto;
+
+    if (!website) {
+      await this.contactRequestsRepository.insert({
+        ...fields,
+        privacyAcceptedAt: () => 'now()',
+      });
+    }
+
+    return { received: true };
+  }
+
+  async findForAdmin(
+    query: AdminContactRequestsQueryDto,
+  ): Promise<AdminContactRequestsPageDto> {
+    const { search, status, subject, sort, dir, page, limit } = query;
+    const [orderColumn, ascOrder] = ADMIN_CONTACT_REQUESTS_ORDER[sort];
+    const direction =
+      dir ??
+      (sort === AdminContactRequestsSort.CREATED_AT
+        ? SortDirection.DESC
+        : SortDirection.ASC);
+    const { order, tieOrder } = resolveSortOrder(ascOrder, direction);
+
+    const qb = this.contactRequestsRepository
+      .createQueryBuilder('request')
+      .select([
+        'request.id',
+        'request.firstName',
+        'request.lastName',
+        'request.email',
+        'request.subject',
+        'request.status',
+        'request.createdAt',
+      ])
+      .addSelect(orderColumn, 'sort_key')
+      .orderBy('sort_key', order)
+      .addOrderBy('request.createdAt', tieOrder)
+      .addOrderBy('request.id', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    if (search) {
+      qb.andWhere(
+        new Brackets((where) => {
+          where
+            .where(
+              "concat_ws(' ', request.firstName, request.lastName) ILIKE :search",
+            )
+            .orWhere('request.email ILIKE :search');
+        }),
+        { search: `%${escapeLike(search)}%` },
+      );
+    }
+
+    if (status) {
+      qb.andWhere('request.status = :status', { status });
+    }
+
+    if (subject) {
+      qb.andWhere('request.subject = :subject', { subject });
+    }
+
+    const [requests, total] = await qb.getManyAndCount();
+
+    return toAdminPage(
+      requests.map(toAdminContactRequestListItemDto),
+      total,
+      query,
+    );
+  }
+
+  async findOneForAdmin(id: string): Promise<AdminContactRequestDetailDto> {
+    const request = await this.contactRequestsRepository.findOne({
+      where: { id },
+    });
+
+    if (!request) {
+      throw new NotFoundException(`Contact request ${id} not found`);
+    }
+
+    return toAdminContactRequestDetailDto(request);
+  }
+
+  async updateForAdmin(
+    id: string,
+    dto: UpdateContactRequestDto,
+  ): Promise<AdminContactRequestDetailDto> {
+    const request = await this.contactRequestsRepository.findOne({
+      where: { id },
+    });
+
+    if (!request) {
+      throw new NotFoundException(`Contact request ${id} not found`);
+    }
+
+    Object.assign(request, dto);
+    await this.contactRequestsRepository.save(request);
+
+    return this.findOneForAdmin(id);
+  }
+}

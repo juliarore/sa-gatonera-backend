@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { Brackets, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
+import { AdoptionRequest } from '../adoption-requests/entities/adoption-request.entity';
 import { Characteristic } from '../characteristics/characteristic.entity';
 import { CatImage } from '../cat-images/entities/cat-image.entity';
 import { Cat } from './entities/cat.entity';
@@ -30,7 +31,6 @@ import {
   Compatibility,
   CompatibleWith,
   PublicCatsSort,
-  SortDirection,
 } from './enums';
 import { getAdoptionFee } from './utils/adoption-fee';
 import { getAgeGroup, getBirthDateRange } from './utils/age-group';
@@ -38,6 +38,11 @@ import { getAgeLabel } from './utils/age-label';
 import { toCatImageDto } from '../cat-images/mappers/cat-image.mapper';
 import { toCatCharacteristicDtos } from './mappers/cat-characteristics.mapper';
 import { coded } from '../../common/errors/coded-exception';
+import { SortDirection } from '../../common/enums/sort-direction.enum';
+import { SortOrder } from '../../common/types/sort-order.type';
+import { toAdminPage } from '../../common/utils/admin-page';
+import { escapeLike } from '../../common/utils/escape-like';
+import { resolveSortOrder } from '../../common/utils/sort-order';
 import {
   toPublicCatDetailDto,
   toPublicCatDto,
@@ -49,15 +54,12 @@ import {
   MAX_FEATURED_CATS,
 } from './constants/featured-cats.constants';
 
-const TIE_BREAK: Record<string, 'ASC' | 'DESC'> = {
+const TIE_BREAK: Record<string, SortOrder> = {
   'cat.createdAt': 'ASC',
   'cat.id': 'ASC',
 };
 
-const PUBLIC_CATS_ORDER: Record<
-  PublicCatsSort,
-  Record<string, 'ASC' | 'DESC'>
-> = {
+const PUBLIC_CATS_ORDER: Record<PublicCatsSort, Record<string, SortOrder>> = {
   [PublicCatsSort.OLDEST]: { 'cat.entryDate': 'ASC', ...TIE_BREAK },
   [PublicCatsSort.RECENT]: {
     'cat.entryDate': 'DESC',
@@ -75,7 +77,7 @@ const PUBLIC_CATS_ORDER: Record<
   [PublicCatsSort.NAME_DESC]: { 'cat.name': 'DESC', ...TIE_BREAK },
 };
 
-const ADMIN_CATS_ORDER: Record<AdminCatsSort, [string, 'ASC' | 'DESC']> = {
+const ADMIN_CATS_ORDER: Record<AdminCatsSort, [string, SortOrder]> = {
   [AdminCatsSort.ENTRY_DATE]: ['(cat.entryDate)', 'ASC'],
   [AdminCatsSort.NAME]: ['(cat.name)', 'ASC'],
   [AdminCatsSort.AGE]: ['(cat.birthDate)', 'DESC'],
@@ -97,10 +99,6 @@ const COMPATIBILITY_COLUMNS: Record<CompatibleWith, string> = {
 
 const ACCENTED = 'àáâäèéêëìíîïòóôöùúûüçñ';
 const UNACCENTED = 'aaaaeeeeiiiioooouuuucn';
-
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
-}
 
 function birthDateCondition(
   group: AgeGroup,
@@ -127,7 +125,7 @@ function normalizeSearch(value: string): string {
     .replace(/\p{Diacritic}/gu, '');
 }
 
-const FEATURED_FILL_ORDER: Record<string, 'ASC' | 'DESC'> = {
+const FEATURED_FILL_ORDER: Record<string, SortOrder> = {
   'cat.isUrgent': 'DESC',
   'cat.entryDate': 'ASC',
   'cat.createdAt': 'ASC',
@@ -287,9 +285,7 @@ export class CatsService {
       (sort === AdminCatsSort.ENTRY_DATE
         ? SortDirection.DESC
         : SortDirection.ASC);
-    const reverse = direction === SortDirection.DESC;
-    const order = reverse ? (ascOrder === 'ASC' ? 'DESC' : 'ASC') : ascOrder;
-    const tieOrder = reverse ? 'DESC' : 'ASC';
+    const { order, tieOrder } = resolveSortOrder(ascOrder, direction);
 
     const qb = this.catsRepository
       .createQueryBuilder('cat')
@@ -339,8 +335,8 @@ export class CatsService {
 
     const [cats, total] = await qb.getManyAndCount();
 
-    return {
-      items: cats.map((cat) => ({
+    return toAdminPage(
+      cats.map((cat) => ({
         id: cat.id,
         name: cat.name,
         slug: cat.slug,
@@ -357,10 +353,8 @@ export class CatsService {
         coverImageAlt: cat.images[0]?.altText ?? null,
       })),
       total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-    };
+      query,
+    );
   }
 
   async findOneForAdmin(id: string): Promise<AdminCatDetailDto> {
@@ -528,6 +522,18 @@ export class CatsService {
 
         if (!cat) {
           throw new NotFoundException(`Cat ${id} not found`);
+        }
+
+        const hasAdoptionRequests = await manager
+          .getRepository(AdoptionRequest)
+          .existsBy({ catId: id });
+
+        if (hasAdoptionRequests) {
+          throw coded(
+            ConflictException,
+            `${cat.name} cannot be deleted because it has adoption requests. Change its status instead.`,
+            CatErrorCode.CAT_HAS_ADOPTION_REQUESTS,
+          );
         }
 
         const images = await manager
