@@ -8,7 +8,6 @@ import {
 import {
   IsContactEmail,
   IsHoneypot,
-  IsOptionalPersonName,
   IsPersonName,
   IsPrivacyAccepted,
 } from '../../../../common/validators/request.validators';
@@ -20,6 +19,7 @@ import { ProtectionsWillingness } from '../../enums';
 import {
   IsPhone,
   IsPostalCode,
+  IsRequiredDetailsWhen,
 } from '../../validators/adoption-request.validators';
 
 export class CreateAdoptionRequestDto {
@@ -32,9 +32,9 @@ export class CreateAdoptionRequestDto {
   @IsPersonName()
   firstName: string;
 
-  @ApiPropertyOptional({ maxLength: 100, nullable: true, type: String })
-  @IsOptionalPersonName()
-  lastName?: string | null;
+  @ApiProperty({ maxLength: 100, example: 'Garcia' })
+  @IsPersonName()
+  lastName: string;
 
   @ApiProperty({ maxLength: 254, example: 'maria@example.com' })
   @IsContactEmail()
@@ -72,13 +72,12 @@ export class CreateAdoptionRequestDto {
 
   @ApiPropertyOptional({
     maxLength: DETAILS_MAX_LENGTH,
-    nullable: true,
     type: String,
-    description: 'Only stored when hasOtherAnimals is true',
+    description:
+      'Required (not empty) when hasOtherAnimals is true. Ignored and stored as null when hasOtherAnimals is false',
   })
-  @NullableText()
-  @MaxLength(DETAILS_MAX_LENGTH)
-  otherAnimalsDetails?: string | null;
+  @IsRequiredDetailsWhen('hasOtherAnimals')
+  otherAnimalsDetails?: string;
 
   @ApiProperty()
   @IsBoolean()
@@ -86,13 +85,12 @@ export class CreateAdoptionRequestDto {
 
   @ApiPropertyOptional({
     maxLength: DETAILS_MAX_LENGTH,
-    nullable: true,
     type: String,
-    description: 'Only stored when hasChildren is true',
+    description:
+      'Required (not empty) when hasChildren is true. Ignored and stored as null when hasChildren is false',
   })
-  @NullableText()
-  @MaxLength(DETAILS_MAX_LENGTH)
-  childrenDetails?: string | null;
+  @IsRequiredDetailsWhen('hasChildren')
+  childrenDetails?: string;
 
   @ApiProperty()
   @IsBoolean()

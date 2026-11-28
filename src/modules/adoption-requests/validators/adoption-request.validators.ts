@@ -1,7 +1,11 @@
 import { applyDecorators } from '@nestjs/common';
-import { IsString, Matches, MaxLength } from 'class-validator';
-import { Trim } from '../../../common/validators/text.validators';
+import { IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
 import {
+  IsRequiredText,
+  Trim,
+} from '../../../common/validators/text.validators';
+import {
+  DETAILS_MAX_LENGTH,
   PHONE_MAX_LENGTH,
   PHONE_PATTERN,
   POSTAL_CODE_PATTERN,
@@ -26,5 +30,17 @@ export function IsPostalCode(): PropertyDecorator {
     Matches(POSTAL_CODE_PATTERN, {
       message: 'postalCode must be exactly 5 digits',
     }),
+  );
+}
+
+export function IsRequiredDetailsWhen(
+  flag: 'hasOtherAnimals' | 'hasChildren',
+): PropertyDecorator {
+  return applyDecorators(
+    ValidateIf(
+      (dto: Partial<Record<typeof flag, unknown>>) => dto[flag] === true,
+    ),
+    IsRequiredText(),
+    MaxLength(DETAILS_MAX_LENGTH),
   );
 }
