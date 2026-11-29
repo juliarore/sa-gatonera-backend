@@ -123,7 +123,7 @@ export class ContactRequestsService {
     });
 
     if (!request) {
-      throw new NotFoundException(`Contact request ${id} not found`);
+      throw this.notFound(id);
     }
 
     return toAdminContactRequestDetailDto(request);
@@ -138,12 +138,24 @@ export class ContactRequestsService {
     });
 
     if (!request) {
-      throw new NotFoundException(`Contact request ${id} not found`);
+      throw this.notFound(id);
     }
 
     Object.assign(request, dto);
     await this.contactRequestsRepository.save(request);
 
     return this.findOneForAdmin(id);
+  }
+
+  async deleteForAdmin(id: string): Promise<void> {
+    const { affected } = await this.contactRequestsRepository.delete(id);
+
+    if (!affected) {
+      throw this.notFound(id);
+    }
+  }
+
+  private notFound(id: string): NotFoundException {
+    return new NotFoundException(`Contact request ${id} not found`);
   }
 }

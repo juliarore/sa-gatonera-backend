@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -9,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -66,5 +69,17 @@ export class AdminContactRequestsController {
     @Body() dto: UpdateContactRequestDto,
   ): Promise<AdminContactRequestDetailDto> {
     return this.contactRequestsService.updateForAdmin(id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Deletes a contact request' })
+  @ApiNoContentResponse({ description: 'Contact request deleted' })
+  @ApiBadRequestResponse({ description: 'Invalid id' })
+  @ApiNotFoundResponse({
+    description: 'No contact request exists with this id',
+  })
+  remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.contactRequestsService.deleteForAdmin(id);
   }
 }

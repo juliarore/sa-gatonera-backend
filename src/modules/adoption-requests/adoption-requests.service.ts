@@ -38,6 +38,10 @@ const ADMIN_ADOPTION_REQUESTS_ORDER: Record<
     'ASC',
   ],
   [AdminAdoptionRequestsSort.CAT_NAME]: ['lower(cat.name)', 'ASC'],
+  [AdminAdoptionRequestsSort.REFERENCE]: [
+    "CAST(split_part(request.referenceNumber, '-', 2) AS integer)",
+    'ASC',
+  ],
 };
 
 @Injectable()
@@ -147,7 +151,8 @@ export class AdoptionRequestsService {
               "concat_ws(' ', request.firstName, request.lastName) ILIKE :search",
             )
             .orWhere('request.email ILIKE :search')
-            .orWhere('request.referenceNumber ILIKE :search');
+            .orWhere('request.referenceNumber ILIKE :search')
+            .orWhere('cat.name ILIKE :search');
         }),
         { search: `%${escapeLike(search)}%` },
       );
@@ -177,7 +182,7 @@ export class AdoptionRequestsService {
     });
 
     if (!request) {
-      throw new NotFoundException(`Adoption request ${id} not found`);
+      throw this.notFound(id);
     }
 
     const pairedCat = request.cat.adoptionGroupId
@@ -202,12 +207,24 @@ export class AdoptionRequestsService {
     });
 
     if (!request) {
-      throw new NotFoundException(`Adoption request ${id} not found`);
+      throw this.notFound(id);
     }
 
     Object.assign(request, dto);
     await this.adoptionRequestsRepository.save(request);
 
     return this.findOneForAdmin(id);
+  }
+
+  async deleteForAdmin(id: string): Promise<void> {
+    const { affected } = await this.adoptionRequestsRepository.delete(id);
+
+    if (!affected) {
+      throw this.notFound(id);
+    }
+  }
+
+  private notFound(id: string): NotFoundException {
+    return new NotFoundException(`Adoption request ${id} not found`);
   }
 }

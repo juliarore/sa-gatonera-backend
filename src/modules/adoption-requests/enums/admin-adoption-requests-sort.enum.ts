@@ -3,4 +3,5 @@ export enum AdminAdoptionRequestsSort {
   NAME = 'name',
   STATUS = 'status',
   CAT_NAME = 'catName',
+  REFERENCE = 'reference',
 }

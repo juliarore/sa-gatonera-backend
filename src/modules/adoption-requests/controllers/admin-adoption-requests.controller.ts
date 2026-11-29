@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -9,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -66,5 +69,17 @@ export class AdminAdoptionRequestsController {
     @Body() dto: UpdateAdoptionRequestDto,
   ): Promise<AdminAdoptionRequestDetailDto> {
     return this.adoptionRequestsService.updateForAdmin(id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Deletes an adoption request' })
+  @ApiNoContentResponse({ description: 'Adoption request deleted' })
+  @ApiBadRequestResponse({ description: 'Invalid id' })
+  @ApiNotFoundResponse({
+    description: 'No adoption request exists with this id',
+  })
+  remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.adoptionRequestsService.deleteForAdmin(id);
   }
 }

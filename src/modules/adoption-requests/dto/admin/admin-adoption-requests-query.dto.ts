@@ -16,7 +16,7 @@ export class AdminAdoptionRequestsQueryDto extends AdminPageQueryDto {
   @ApiPropertyOptional({
     maxLength: SEARCH_MAX_LENGTH,
     description:
-      'Search by full name, email or reference number (partial, case-insensitive)',
+      'Search by applicant full name, email, reference number or cat name (partial, case-insensitive)',
   })
   @IsOptional()
   @Trim()
@@ -38,7 +38,7 @@ export class AdminAdoptionRequestsQueryDto extends AdminPageQueryDto {
     enum: AdminAdoptionRequestsSort,
     default: AdminAdoptionRequestsSort.CREATED_AT,
     description:
-      'createdAt: submission date, name: applicant full name, status: pending, in_progress, accepted, rejected, closed when asc, catName: cat name',
+      'createdAt: submission date, name: applicant full name, status: pending, in_progress, accepted, rejected, closed when asc, catName: cat name, reference: reference number in numeric order',
   })
   @IsOptional()
   @IsEnum(AdminAdoptionRequestsSort)
