@@ -5,33 +5,42 @@ export class AdminContactRequestDetailDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
 
-  @ApiProperty()
+  @ApiProperty({ example: 'CT-0001' })
+  referenceNumber: string;
+
+  @ApiProperty({ example: 'Maria' })
   firstName: string;
 
-  @ApiProperty({ nullable: true, type: String })
+  @ApiProperty({ nullable: true, type: String, example: 'Puig' })
   lastName: string | null;
 
-  @ApiProperty()
+  @ApiProperty({ example: 'maria@example.com' })
   email: string;
 
-  @ApiProperty({ enum: ContactSubject })
+  @ApiProperty({ enum: ContactSubject, example: ContactSubject.VOLUNTEERING })
   subject: ContactSubject;
 
-  @ApiProperty()
+  @ApiProperty({
+    example:
+      "Hola, m'agradaria col·laborar com a voluntària els caps de setmana.",
+  })
   message: string;
 
-  @ApiProperty({ enum: ContactRequestStatus })
+  @ApiProperty({
+    enum: ContactRequestStatus,
+    example: ContactRequestStatus.PENDING,
+  })
   status: ContactRequestStatus;
 
-  @ApiProperty({ nullable: true, type: String })
+  @ApiProperty({ nullable: true, type: String, example: null })
   internalNotes: string | null;
 
-  @ApiProperty()
+  @ApiProperty({ example: '2026-11-29T10:15:00.000Z' })
   privacyAcceptedAt: Date;
 
-  @ApiProperty()
+  @ApiProperty({ example: '2026-11-29T10:15:00.000Z' })
   createdAt: Date;
 
-  @ApiProperty()
+  @ApiProperty({ example: '2026-11-29T10:15:00.000Z' })
   updatedAt: Date;
 }

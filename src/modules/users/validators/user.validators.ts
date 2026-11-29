@@ -6,7 +6,7 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from '../constants/user-validation.constants';
-import { normalizeEmail } from '../utils/normalize-email';
+import { normalizeEmail } from '../../../common/utils/normalize-email';
 
 export function IsAccountEmail(): PropertyDecorator {
   return applyDecorators(

@@ -18,6 +18,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { AdoptionRequestsService } from '../adoption-requests.service';
+import { AdoptionRequestCatOptionDto } from '../dto/admin/adoption-request-cat-option.dto';
 import { AdminAdoptionRequestDetailDto } from '../dto/admin/admin-adoption-request-detail.dto';
 import { AdminAdoptionRequestsPageDto } from '../dto/admin/admin-adoption-requests-page.dto';
 import { AdminAdoptionRequestsQueryDto } from '../dto/admin/admin-adoption-requests-query.dto';
@@ -43,6 +44,16 @@ export class AdminAdoptionRequestsController {
     @Query() query: AdminAdoptionRequestsQueryDto,
   ): Promise<AdminAdoptionRequestsPageDto> {
     return this.adoptionRequestsService.findForAdmin(query);
+  }
+
+  @Get('cats')
+  @ApiOperation({
+    summary:
+      'Cats with at least one adoption request, ordered by name, for the list filter',
+  })
+  @ApiOkResponse({ type: [AdoptionRequestCatOptionDto] })
+  findCats(): Promise<AdoptionRequestCatOptionDto[]> {
+    return this.adoptionRequestsService.findCatsWithRequests();
   }
 
   @Get(':id')

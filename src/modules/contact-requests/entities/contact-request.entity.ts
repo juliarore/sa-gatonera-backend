@@ -13,6 +13,9 @@ export class ContactRequest {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @Column({ name: 'reference_number', unique: true })
+  referenceNumber: string;
+
   @Column({ name: 'first_name' })
   firstName: string;
 

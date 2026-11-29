@@ -1,11 +1,20 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { SortDirection } from '../../common/enums/sort-direction.enum';
 import { SortOrder } from '../../common/types/sort-order.type';
 import { toAdminPage } from '../../common/utils/admin-page';
-import { escapeLike } from '../../common/utils/escape-like';
+import {
+  applyRequestSearch,
+  fullNameSortExpression,
+  referenceSortExpression,
+} from '../../common/utils/request-search';
+import { formatReferenceNumber } from '../../common/utils/reference-number';
 import { resolveSortOrder } from '../../common/utils/sort-order';
+import {
+  REFERENCE_NUMBER_PREFIX,
+  REFERENCE_NUMBER_SEQUENCE,
+} from './constants/contact-request.constants';
 import { AdminContactRequestDetailDto } from './dto/admin/admin-contact-request-detail.dto';
 import { AdminContactRequestsPageDto } from './dto/admin/admin-contact-requests-page.dto';
 import { AdminContactRequestsQueryDto } from './dto/admin/admin-contact-requests-query.dto';
@@ -24,15 +33,16 @@ const ADMIN_CONTACT_REQUESTS_ORDER: Record<
   [string, SortOrder]
 > = {
   [AdminContactRequestsSort.CREATED_AT]: ['(request.createdAt)', 'ASC'],
-  [AdminContactRequestsSort.NAME]: [
-    "lower(concat_ws(' ', request.firstName, request.lastName))",
-    'ASC',
-  ],
+  [AdminContactRequestsSort.NAME]: [fullNameSortExpression('request'), 'ASC'],
   [AdminContactRequestsSort.STATUS]: [
     "CASE request.status WHEN 'pending' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END",
     'ASC',
   ],
   [AdminContactRequestsSort.SUBJECT]: ['(request.subject::text)', 'ASC'],
+  [AdminContactRequestsSort.REFERENCE]: [
+    referenceSortExpression('request'),
+    'ASC',
+  ],
 };
 
 @Injectable()
@@ -48,8 +58,15 @@ export class ContactRequestsService {
     const { website, privacyAccepted: _privacyAccepted, ...fields } = dto;
 
     if (!website) {
+      const [{ sequence }] = await this.contactRequestsRepository.query<
+        { sequence: string }[]
+      >(`SELECT nextval('${REFERENCE_NUMBER_SEQUENCE}') AS sequence`);
       await this.contactRequestsRepository.insert({
         ...fields,
+        referenceNumber: formatReferenceNumber(
+          REFERENCE_NUMBER_PREFIX,
+          Number(sequence),
+        ),
         privacyAcceptedAt: () => 'now()',
       });
     }
@@ -73,11 +90,13 @@ export class ContactRequestsService {
       .createQueryBuilder('request')
       .select([
         'request.id',
+        'request.referenceNumber',
         'request.firstName',
         'request.lastName',
         'request.email',
         'request.subject',
         'request.status',
+        'request.message',
         'request.createdAt',
       ])
       .addSelect(orderColumn, 'sort_key')
@@ -87,18 +106,7 @@ export class ContactRequestsService {
       .skip((page - 1) * limit)
       .take(limit);
 
-    if (search) {
-      qb.andWhere(
-        new Brackets((where) => {
-          where
-            .where(
-              "concat_ws(' ', request.firstName, request.lastName) ILIKE :search",
-            )
-            .orWhere('request.email ILIKE :search');
-        }),
-        { search: `%${escapeLike(search)}%` },
-      );
-    }
+    applyRequestSearch(qb, 'request', search);
 
     if (status) {
       qb.andWhere('request.status = :status', { status });

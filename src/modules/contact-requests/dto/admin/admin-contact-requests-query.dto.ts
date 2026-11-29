@@ -13,7 +13,8 @@ import {
 export class AdminContactRequestsQueryDto extends AdminPageQueryDto {
   @ApiPropertyOptional({
     maxLength: SEARCH_MAX_LENGTH,
-    description: 'Search by full name or email (partial, case-insensitive)',
+    description:
+      'Search by reference number, sender full name or email (partial, case-insensitive)',
   })
   @IsOptional()
   @Trim()
@@ -35,7 +36,7 @@ export class AdminContactRequestsQueryDto extends AdminPageQueryDto {
     enum: AdminContactRequestsSort,
     default: AdminContactRequestsSort.CREATED_AT,
     description:
-      'createdAt: submission date, name: sender full name, status: pending, in_progress, closed when asc, subject: alphabetical',
+      'reference: reference number, createdAt: submission date, name: sender full name, status: pending, in_progress, closed when asc, subject: alphabetical',
   })
   @IsOptional()
   @IsEnum(AdminContactRequestsSort)

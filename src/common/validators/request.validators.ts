@@ -1,4 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
+import { Transform } from 'class-transformer';
+import { normalizeEmail } from '../utils/normalize-email';
 import {
   Equals,
   IsEmail,
@@ -34,7 +36,13 @@ export function IsOptionalPersonName(): PropertyDecorator {
 }
 
 export function IsContactEmail(): PropertyDecorator {
-  return applyDecorators(Trim(), IsEmail(), MaxLength(EMAIL_MAX_LENGTH));
+  return applyDecorators(
+    Transform(({ value }: { value: unknown }) =>
+      typeof value === 'string' ? normalizeEmail(value) : value,
+    ),
+    IsEmail(),
+    MaxLength(EMAIL_MAX_LENGTH),
+  );
 }
 
 export function IsPrivacyAccepted(): PropertyDecorator {

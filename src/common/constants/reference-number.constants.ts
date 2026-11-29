@@ -1,0 +1,1 @@
+export const REFERENCE_NUMBER_MIN_DIGITS = 4;

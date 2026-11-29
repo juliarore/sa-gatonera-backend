@@ -1,5 +1,6 @@
 import { Cat } from '../../cats/entities/cat.entity';
 import { AdoptionRequestCatDto } from '../dto/admin/adoption-request-cat.dto';
+import { AdoptionRequestDetailCatDto } from '../dto/admin/adoption-request-detail-cat.dto';
 import { AdminAdoptionRequestDetailDto } from '../dto/admin/admin-adoption-request-detail.dto';
 import { AdminAdoptionRequestListItemDto } from '../dto/admin/admin-adoption-requests-page.dto';
 import { AdoptionRequest } from '../entities/adoption-request.entity';
@@ -10,6 +11,15 @@ export function toAdoptionRequestCatDto({
   slug,
 }: Pick<Cat, 'id' | 'name' | 'slug'>): AdoptionRequestCatDto {
   return { id, name, slug };
+}
+
+function toAdoptionRequestDetailCatDto(cat: Cat): AdoptionRequestDetailCatDto {
+  return {
+    id: cat.id,
+    name: cat.name,
+    slug: cat.slug,
+    status: cat.status,
+  };
 }
 
 export function toAdminAdoptionRequestListItemDto(
@@ -35,8 +45,8 @@ export function toAdminAdoptionRequestDetailDto(
   return {
     id: request.id,
     referenceNumber: request.referenceNumber,
-    cat: toAdoptionRequestCatDto(request.cat),
-    pairedCat: pairedCat ? toAdoptionRequestCatDto(pairedCat) : null,
+    cat: toAdoptionRequestDetailCatDto(request.cat),
+    pairedCat: pairedCat ? toAdoptionRequestDetailCatDto(pairedCat) : null,
     firstName: request.firstName,
     lastName: request.lastName,
     email: request.email,

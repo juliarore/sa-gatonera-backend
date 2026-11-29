@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { AdoptionRequestStatus, ProtectionsWillingness } from '../../enums';
-import { AdoptionRequestCatDto } from './adoption-request-cat.dto';
+import { AdoptionRequestDetailCatDto } from './adoption-request-detail-cat.dto';
 
 export class AdminAdoptionRequestDetailDto {
   @ApiProperty({ format: 'uuid' })
@@ -9,16 +9,16 @@ export class AdminAdoptionRequestDetailDto {
   @ApiProperty({ example: 'AD-0001' })
   referenceNumber: string;
 
-  @ApiProperty({ type: AdoptionRequestCatDto })
-  cat: AdoptionRequestCatDto;
+  @ApiProperty({ type: AdoptionRequestDetailCatDto })
+  cat: AdoptionRequestDetailCatDto;
 
   @ApiProperty({
     nullable: true,
-    type: AdoptionRequestCatDto,
+    type: AdoptionRequestDetailCatDto,
     description:
       'Cat currently paired with the requested cat for joint adoption, if any',
   })
-  pairedCat: AdoptionRequestCatDto | null;
+  pairedCat: AdoptionRequestDetailCatDto | null;
 
   @ApiProperty()
   firstName: string;

@@ -16,7 +16,7 @@ export class AdminAdoptionRequestsQueryDto extends AdminPageQueryDto {
   @ApiPropertyOptional({
     maxLength: SEARCH_MAX_LENGTH,
     description:
-      'Search by applicant full name, email, reference number or cat name (partial, case-insensitive)',
+      'Search by reference number, applicant full name or email (partial, case-insensitive)',
   })
   @IsOptional()
   @Trim()

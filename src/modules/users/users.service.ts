@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
-import { normalizeEmail } from './utils/normalize-email';
+import { normalizeEmail } from '../../common/utils/normalize-email';
 
 @Injectable()
 export class UsersService {
