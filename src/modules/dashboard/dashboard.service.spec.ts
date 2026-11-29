@@ -88,6 +88,7 @@ describe('DashboardService', () => {
     contactFind = jest.fn().mockResolvedValue([
       Object.assign(new ContactRequest(), {
         id: 'r1',
+        referenceNumber: 'CT-0001',
         firstName: 'Joan',
         lastName: null,
         subject: 'adoption',
@@ -192,7 +193,7 @@ describe('DashboardService', () => {
     );
   });
 
-  it('returns the oldest pending requests with limits and order', async () => {
+  it('returns the most recent pending requests with limits and order', async () => {
     const dashboard = await service.getDashboard(UserRole.RequestManager);
     for (const [find, status] of [
       [adoptionFind, AdoptionRequestStatus.PENDING],
@@ -201,14 +202,14 @@ describe('DashboardService', () => {
       expect(find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { status },
-          order: { createdAt: 'ASC', id: 'ASC' },
+          order: { createdAt: 'DESC', id: 'DESC' },
           take: DASHBOARD_LIST_LIMIT,
         }),
       );
     }
     expect(dashboard.adoptionRequests).toEqual({
       pendingCount: 8,
-      oldestPending: [
+      recentPending: [
         {
           id: 'a1',
           referenceNumber: 'AD-0001',
@@ -220,9 +221,10 @@ describe('DashboardService', () => {
     });
     expect(dashboard.contactRequests).toEqual({
       pendingCount: 1,
-      oldestPending: [
+      recentPending: [
         {
           id: 'r1',
+          referenceNumber: 'CT-0001',
           senderName: 'Joan',
           subject: 'adoption',
           createdAt: new Date('2026-01-02T00:00:00Z'),

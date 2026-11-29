@@ -52,6 +52,7 @@ export function toDashboardContactRequestDto(
 ): DashboardContactRequestDto {
   return {
     id: request.id,
+    referenceNumber: request.referenceNumber,
     senderName: fullName(request.firstName, request.lastName),
     subject: request.subject,
     createdAt: request.createdAt,

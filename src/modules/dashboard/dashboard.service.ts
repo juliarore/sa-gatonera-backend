@@ -118,7 +118,7 @@ export class DashboardService {
 
   private async getAdoptionRequests(): Promise<DashboardAdoptionRequestsDto> {
     const where = { status: AdoptionRequestStatus.PENDING };
-    const [pendingCount, oldest] = await Promise.all([
+    const [pendingCount, recent] = await Promise.all([
       this.adoptionRequestsRepository.countBy(where),
       this.adoptionRequestsRepository.find({
         select: {
@@ -131,36 +131,37 @@ export class DashboardService {
         },
         relations: { cat: true },
         where,
-        order: { createdAt: 'ASC', id: 'ASC' },
+        order: { createdAt: 'DESC', id: 'DESC' },
         take: DASHBOARD_LIST_LIMIT,
       }),
     ]);
     return {
       pendingCount,
-      oldestPending: oldest.map(toDashboardAdoptionRequestDto),
+      recentPending: recent.map(toDashboardAdoptionRequestDto),
     };
   }
 
   private async getContactRequests(): Promise<DashboardContactRequestsDto> {
     const where = { status: ContactRequestStatus.PENDING };
-    const [pendingCount, oldest] = await Promise.all([
+    const [pendingCount, recent] = await Promise.all([
       this.contactRequestsRepository.countBy(where),
       this.contactRequestsRepository.find({
         select: {
           id: true,
+          referenceNumber: true,
           firstName: true,
           lastName: true,
           subject: true,
           createdAt: true,
         },
         where,
-        order: { createdAt: 'ASC', id: 'ASC' },
+        order: { createdAt: 'DESC', id: 'DESC' },
         take: DASHBOARD_LIST_LIMIT,
       }),
     ]);
     return {
       pendingCount,
-      oldestPending: oldest.map(toDashboardContactRequestDto),
+      recentPending: recent.map(toDashboardContactRequestDto),
     };
   }
 }

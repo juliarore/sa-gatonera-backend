@@ -98,14 +98,17 @@ export class DashboardAdoptionRequestsDto {
 
   @ApiProperty({
     type: [DashboardAdoptionRequestDto],
-    description: 'Pending adoption requests, oldest first',
+    description: 'Pending adoption requests, most recent first',
   })
-  oldestPending: DashboardAdoptionRequestDto[];
+  recentPending: DashboardAdoptionRequestDto[];
 }
 
 export class DashboardContactRequestDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
+
+  @ApiProperty({ example: 'CT-0001' })
+  referenceNumber: string;
 
   @ApiProperty({ example: 'Maria Puig' })
   senderName: string;
@@ -123,9 +126,9 @@ export class DashboardContactRequestsDto {
 
   @ApiProperty({
     type: [DashboardContactRequestDto],
-    description: 'Pending contact requests, oldest first',
+    description: 'Pending contact requests, most recent first',
   })
-  oldestPending: DashboardContactRequestDto[];
+  recentPending: DashboardContactRequestDto[];
 }
 
 export class DashboardDto {
