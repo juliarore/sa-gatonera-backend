@@ -219,6 +219,10 @@ export class CatsService {
   }
 
   async findPublicFeatured(): Promise<PublicCatDto[]> {
+    return (await this.findHomeFeatured()).map(toPublicCatDto);
+  }
+
+  async findHomeFeatured(): Promise<Cat[]> {
     const featured = await this.createPublicCatsQuery()
       .andWhere('cat.isFeatured = true')
       .orderBy(FEATURED_FILL_ORDER)
@@ -238,7 +242,7 @@ export class CatsService {
             .getMany()
         : [];
 
-    return [...featured, ...fillers].map(toPublicCatDto);
+    return [...featured, ...fillers];
   }
 
   async findPublicBySlug(slug: string): Promise<PublicCatDetailDto> {

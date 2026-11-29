@@ -14,6 +14,7 @@ import { AdoptionRequestsModule } from './modules/adoption-requests/adoption-req
 import { CatImagesModule } from './modules/cat-images/cat-images.module';
 import { CatsModule } from './modules/cats/cats.module';
 import { CharacteristicsModule } from './modules/characteristics/characteristics.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ContactRequestsModule } from './modules/contact-requests/contact-requests.module';
 import { UsersModule } from './modules/users/users.module';
 
@@ -32,6 +33,7 @@ import { UsersModule } from './modules/users/users.module';
     CharacteristicsModule,
     AdoptionRequestsModule,
     ContactRequestsModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [AppService],

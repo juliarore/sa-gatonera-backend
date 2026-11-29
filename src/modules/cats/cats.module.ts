@@ -15,5 +15,6 @@ import { Cat } from './entities/cat.entity';
   ],
   controllers: [AdminCatsController, PublicCatsController],
   providers: [CatsService],
+  exports: [CatsService],
 })
 export class CatsModule {}
