@@ -4,16 +4,22 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
+import { AUTH_COOKIE_NAME } from './common/constants/auth.constants';
+import { parseTrustProxy } from './common/utils/trust-proxy';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
+  app.use(cookieParser());
 
   const uploadsDir = join(process.cwd(), 'uploads');
   mkdirSync(uploadsDir, { recursive: true });
   app.useStaticAssets(uploadsDir, { prefix: '/uploads' });
 
-  app.enableCors({ origin: process.env.FRONTEND_URL });
+  app.enableCors({ origin: process.env.FRONTEND_URL, credentials: true });
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
     new ValidationPipe({
@@ -23,7 +29,10 @@ async function bootstrap() {
     }),
   );
 
-  const config = new DocumentBuilder().setTitle('Sa Gatonera API').build();
+  const config = new DocumentBuilder()
+    .setTitle('Sa Gatonera API')
+    .addCookieAuth(AUTH_COOKIE_NAME)
+    .build();
   SwaggerModule.setup(
     'api/docs',
     app,

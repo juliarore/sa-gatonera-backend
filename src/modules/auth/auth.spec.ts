@@ -1,0 +1,238 @@
+import { Controller, Get, ValidationPipe } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
+import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import cookieParser from 'cookie-parser';
+import request from 'supertest';
+import { RATE_LIMIT_ERROR_MESSAGE } from '../../common/constants/rate-limit.constants';
+import { Public } from '../../common/decorators/public.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { User } from '../users/entities/user.entity';
+import { UserRole } from '../users/enums/user-role.enum';
+import { UsersService } from '../users/users.service';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { RolesGuard } from './guards/roles.guard';
+import { hashPassword, verifyPassword } from './utils/password-hash';
+
+@Controller('test')
+class TestController {
+  @Public()
+  @Get('public')
+  publicRoute() {
+    return { ok: true };
+  }
+
+  @Roles(UserRole.Admin, UserRole.CatManager)
+  @Get('cats')
+  catsRoute() {
+    return { ok: true };
+  }
+
+  @Get('no-roles')
+  noRolesRoute() {
+    return { ok: true };
+  }
+}
+
+const PASSWORD = 'correct-password';
+
+describe('Auth', () => {
+  let app: NestExpressApplication;
+  let ipCounter = 0;
+  let users: Map<string, User>;
+  let recordLogin: jest.Mock;
+
+  beforeAll(async () => {
+    const passwordHash = await hashPassword(PASSWORD);
+    const make = (id: string, email: string, role: UserRole, isActive = true) =>
+      Object.assign(new User(), {
+        id,
+        email,
+        name: id,
+        role,
+        isActive,
+        passwordHash,
+      });
+    users = new Map(
+      [
+        make('u-cat', 'cat@example.com', UserRole.CatManager),
+        make('u-req', 'req@example.com', UserRole.RequestManager),
+        make('u-off', 'off@example.com', UserRole.Admin, false),
+      ].map((user) => [user.id, user]),
+    );
+    recordLogin = jest.fn();
+    const usersService = {
+      findById: (id: string) => Promise.resolve(users.get(id) ?? null),
+      findByEmailWithPassword: (email: string) =>
+        Promise.resolve(
+          [...users.values()].find((u) => u.email === email) ?? null,
+        ),
+      recordLogin,
+    };
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          ignoreEnvFile: true,
+          load: [() => ({ JWT_SECRET: 'x'.repeat(32), JWT_EXPIRES_IN: '8h' })],
+        }),
+        ThrottlerModule.forRoot({
+          throttlers: [{ limit: 100, ttl: 60_000 }],
+          errorMessage: RATE_LIMIT_ERROR_MESSAGE,
+        }),
+        JwtModule.register({
+          secret: 'x'.repeat(32),
+          signOptions: { expiresIn: 28800 },
+        }),
+      ],
+      controllers: [AuthController, TestController],
+      providers: [
+        AuthService,
+        { provide: UsersService, useValue: usersService },
+        { provide: APP_GUARD, useClass: JwtAuthGuard },
+        { provide: APP_GUARD, useClass: RolesGuard },
+      ],
+    }).compile();
+
+    app = moduleRef.createNestApplication<NestExpressApplication>();
+    app.set('trust proxy', true);
+    app.use(cookieParser());
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
+    await app.init();
+  });
+
+  afterAll(() => app.close());
+
+  const login = (
+    email: string,
+    password: string,
+    ip = `10.0.0.${++ipCounter}`,
+  ) =>
+    request(app.getHttpServer())
+      .post('/auth/login')
+      .set('X-Forwarded-For', ip)
+      .send({ email, password });
+
+  it('hashes with random salt and verifies', async () => {
+    const [a, b] = await Promise.all([
+      hashPassword(PASSWORD),
+      hashPassword(PASSWORD),
+    ]);
+    expect(a).not.toBe(b);
+    expect(a.startsWith('scrypt$16384$8$1$')).toBe(true);
+    expect(await verifyPassword(PASSWORD, a)).toBe(true);
+    expect(await verifyPassword('wrong-password', a)).toBe(false);
+    expect(await verifyPassword(PASSWORD, 'garbage')).toBe(false);
+  });
+
+  it('logs in, sets the cookie and normalizes email', async () => {
+    const res = await login('  CAT@Example.com ', PASSWORD).expect(200);
+    expect(res.body).toEqual({
+      id: 'u-cat',
+      name: 'u-cat',
+      email: 'cat@example.com',
+      role: 'cat_manager',
+    });
+    const cookie = String(res.headers['set-cookie']);
+    expect(cookie).toMatch(/access_token=/);
+    expect(cookie).toMatch(/HttpOnly/);
+    expect(cookie).toMatch(/SameSite=Strict/);
+    expect(cookie).toMatch(/Path=\/api/);
+    expect(cookie).toMatch(/Max-Age=28800/);
+    expect(cookie).not.toMatch(/Secure/);
+    expect(recordLogin).toHaveBeenCalledWith('u-cat');
+  });
+
+  it.each([
+    ['wrong password', 'cat@example.com', 'wrong-password'],
+    ['unknown user', 'nobody@example.com', PASSWORD],
+    ['inactive user', 'off@example.com', PASSWORD],
+  ])('returns generic 401 for %s', async (_label, email, password) => {
+    const res = await login(email, password).expect(401);
+    expect(res.body.code).toBe('INVALID_CREDENTIALS');
+    expect(res.body.message).toBe('Invalid email or password');
+  });
+
+  it('rejects short passwords with 400', () =>
+    login('cat@example.com', 'short').expect(400));
+
+  it('applies @Public, auth and roles', async () => {
+    const server = app.getHttpServer();
+    await request(server).get('/test/public').expect(200);
+    await request(server).get('/test/cats').expect(401);
+    await request(server).get('/auth/me').expect(401);
+    await request(server)
+      .get('/test/cats')
+      .set('Cookie', 'access_token=bad')
+      .expect(401);
+
+    const catCookie = (await login('cat@example.com', PASSWORD)).headers[
+      'set-cookie'
+    ];
+    const reqCookie = (await login('req@example.com', PASSWORD)).headers[
+      'set-cookie'
+    ];
+    await request(server)
+      .get('/test/cats')
+      .set('Cookie', catCookie)
+      .expect(200);
+    const forbidden = await request(server)
+      .get('/test/cats')
+      .set('Cookie', reqCookie)
+      .expect(403);
+    expect(forbidden.body.code).toBe('FORBIDDEN');
+    await request(server)
+      .get('/test/no-roles')
+      .set('Cookie', catCookie)
+      .expect(403);
+    const me = await request(server)
+      .get('/auth/me')
+      .set('Cookie', reqCookie)
+      .expect(200);
+    expect(me.body.role).toBe('request_manager');
+  });
+
+  it('uses current DB state on each request', async () => {
+    const server = app.getHttpServer();
+    const cookie = (await login('cat@example.com', PASSWORD)).headers[
+      'set-cookie'
+    ];
+    const user = users.get('u-cat')!;
+    user.role = UserRole.RequestManager;
+    await request(server).get('/test/cats').set('Cookie', cookie).expect(403);
+    user.role = UserRole.CatManager;
+    user.isActive = false;
+    await request(server).get('/auth/me').set('Cookie', cookie).expect(401);
+    user.isActive = true;
+    users.delete('u-cat');
+    await request(server).get('/auth/me').set('Cookie', cookie).expect(401);
+    users.set('u-cat', user);
+  });
+
+  it('logout clears the cookie', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/auth/logout')
+      .expect(204);
+    expect(String(res.headers['set-cookie'])).toMatch(
+      /access_token=;.*Path=\/api/,
+    );
+  });
+
+  it('limits login to 5 attempts per minute', async () => {
+    for (let i = 0; i < 5; i++) {
+      await login('cat@example.com', 'wrong-password', '10.9.9.9').expect(401);
+    }
+    const res = await login('cat@example.com', PASSWORD, '10.9.9.9').expect(
+      429,
+    );
+    await login('cat@example.com', PASSWORD, '10.9.9.10').expect(200);
+    expect(res.body.message).toBe('Too many requests, please try again later');
+  });
+});
