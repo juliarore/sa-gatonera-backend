@@ -22,8 +22,11 @@ import { AdminAdoptionRequestDetailDto } from '../dto/admin/admin-adoption-reque
 import { AdminAdoptionRequestsPageDto } from '../dto/admin/admin-adoption-requests-page.dto';
 import { AdminAdoptionRequestsQueryDto } from '../dto/admin/admin-adoption-requests-query.dto';
 import { UpdateAdoptionRequestDto } from '../dto/admin/update-adoption-request.dto';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { UserRole } from '../../users/enums/user-role.enum';
 
 @ApiTags('admin-adoption-requests')
+@Roles(UserRole.Admin, UserRole.RequestManager)
 @Controller('admin/adoption-requests')
 export class AdminAdoptionRequestsController {
   constructor(

@@ -29,9 +29,11 @@ import { CreateCatDto } from '../dto/admin/create-cat.dto';
 import { FeaturedSummaryDto } from '../dto/admin/featured-summary.dto';
 import { PairedCatOptionsQueryDto } from '../dto/admin/paired-cat-options-query.dto';
 import { UpdateCatDto } from '../dto/admin/update-cat.dto';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { UserRole } from '../../users/enums/user-role.enum';
 
-// TODO: protect this controller with authentication once it is available.
 @ApiTags('admin-cats')
+@Roles(UserRole.Admin, UserRole.CatManager)
 @Controller('admin/cats')
 export class AdminCatsController {
   constructor(private readonly catsService: CatsService) {}

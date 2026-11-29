@@ -22,8 +22,11 @@ import { AdminContactRequestDetailDto } from '../dto/admin/admin-contact-request
 import { AdminContactRequestsPageDto } from '../dto/admin/admin-contact-requests-page.dto';
 import { AdminContactRequestsQueryDto } from '../dto/admin/admin-contact-requests-query.dto';
 import { UpdateContactRequestDto } from '../dto/admin/update-contact-request.dto';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { UserRole } from '../../users/enums/user-role.enum';
 
 @ApiTags('admin-contact-requests')
+@Roles(UserRole.Admin, UserRole.RequestManager)
 @Controller('admin/contact-requests')
 export class AdminContactRequestsController {
   constructor(

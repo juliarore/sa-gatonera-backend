@@ -9,8 +9,12 @@ import {
 import { AdoptionRequestsService } from '../adoption-requests.service';
 import { AdoptionRequestReceiptDto } from '../dto/public/adoption-request-receipt.dto';
 import { CreateAdoptionRequestDto } from '../dto/public/create-adoption-request.dto';
+import { Public } from '../../../common/decorators/public.decorator';
+import { RateLimit } from '../../../common/decorators/rate-limit.decorator';
+import { PUBLIC_FORM_RATE_LIMIT } from '../../../common/constants/rate-limit.constants';
 
 @ApiTags('public adoption requests')
+@Public()
 @Controller('adoption-requests')
 export class PublicAdoptionRequestsController {
   constructor(
@@ -18,6 +22,7 @@ export class PublicAdoptionRequestsController {
   ) {}
 
   @Post()
+  @RateLimit(PUBLIC_FORM_RATE_LIMIT)
   @ApiOperation({
     summary:
       'Submits an adoption request for an available cat and returns its reference number',

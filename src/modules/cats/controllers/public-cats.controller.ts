@@ -11,8 +11,10 @@ import { CatsService } from '../cats.service';
 import { PublicCatDetailDto } from '../dto/public/public-cat-detail.dto';
 import { PublicCatDto, PublicCatsPageDto } from '../dto/public/public-cat.dto';
 import { PublicCatsPageQueryDto } from '../dto/public/public-cats-page-query.dto';
+import { Public } from '../../../common/decorators/public.decorator';
 
 @ApiTags('public cats')
+@Public()
 @Controller('cats')
 export class PublicCatsController {
   constructor(

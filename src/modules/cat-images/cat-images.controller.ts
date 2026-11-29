@@ -40,9 +40,11 @@ import {
   MAX_IMAGE_BYTES,
   MAX_IMAGE_MB,
 } from './constants/image-limits.constants';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { UserRole } from '../users/enums/user-role.enum';
 
-// TODO: protect this controller with authentication once it is available.
 @ApiTags('admin-cats')
+@Roles(UserRole.Admin, UserRole.CatManager)
 @Controller('admin/cats/:id/images')
 export class CatImagesController {
   constructor(private readonly catImagesService: CatImagesService) {}
