@@ -96,7 +96,6 @@ export class ContactRequestsService {
         'request.email',
         'request.subject',
         'request.status',
-        'request.message',
         'request.createdAt',
       ])
       .addSelect(orderColumn, 'sort_key')

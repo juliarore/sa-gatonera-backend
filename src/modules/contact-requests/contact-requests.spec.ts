@@ -11,7 +11,6 @@ import {
   ContactRequestStatus,
   ContactSubject,
 } from './enums';
-import { MESSAGE_EXCERPT_LENGTH } from './constants/contact-request.constants';
 
 type Call = [string, unknown[]];
 
@@ -75,7 +74,7 @@ describe('Contact requests', () => {
           email: 'maria@example.com',
           subject: ContactSubject.OTHER,
           status: ContactRequestStatus.PENDING,
-          message: 'x'.repeat(MESSAGE_EXCERPT_LENGTH + 50),
+          message: 'Hola',
           createdAt: new Date('2026-01-01T00:00:00Z'),
         }),
       ];
@@ -158,7 +157,6 @@ describe('Contact requests', () => {
           email: 'maria@example.com',
           subject: ContactSubject.OTHER,
           status: ContactRequestStatus.PENDING,
-          messageExcerpt: 'x'.repeat(MESSAGE_EXCERPT_LENGTH),
           createdAt: new Date('2026-01-01T00:00:00Z'),
         },
       ]);
