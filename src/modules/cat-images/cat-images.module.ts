@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Cat } from '../cats/entities/cat.entity';
-import { CatImagesController } from './cat-images.controller';
+import { CatImagesController } from './controllers/admin-cat-images.controller';
 import { CatImagesService } from './cat-images.service';
 import { CatImage } from './entities/cat-image.entity';
 

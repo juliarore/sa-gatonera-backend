@@ -1,4 +1,4 @@
-import { Characteristic } from '../../modules/characteristics/characteristic.entity';
+import { Characteristic } from '../../modules/characteristics/entities/characteristic.entity';
 
 export const characteristicsSeed: Partial<Characteristic>[] = [
   {

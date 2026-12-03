@@ -1,4 +1,4 @@
-import { Characteristic } from '../../characteristics/characteristic.entity';
+import { Characteristic } from '../../characteristics/entities/characteristic.entity';
 import { CatCharacteristicDto } from '../dto/cat-characteristic.dto';
 import { CatGender } from '../enums';
 

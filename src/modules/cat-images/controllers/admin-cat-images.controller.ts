@@ -24,24 +24,24 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { CatImagesService } from './cat-images.service';
-import { CatImageAltTextDto } from './dto/cat-image-alt-text.dto';
-import { CatImagePositionDto } from './dto/cat-image-position.dto';
-import { CatImageDto } from './dto/cat-image.dto';
-import { CreateCatImageDto } from './dto/create-cat-image.dto';
-import { ImageTooLargeFilter } from './filters/image-too-large.filter';
-import { UploadedImage } from './types/uploaded-image.type';
+import { CatImagesService } from '../cat-images.service';
+import { CatImageAltTextDto } from '../dto/cat-image-alt-text.dto';
+import { CatImagePositionDto } from '../dto/cat-image-position.dto';
+import { CatImageDto } from '../dto/cat-image.dto';
+import { CreateCatImageDto } from '../dto/create-cat-image.dto';
+import { ImageTooLargeFilter } from '../filters/image-too-large.filter';
+import { UploadedImage } from '../types/uploaded-image.type';
 import {
   ALT_TEXT_MAX_LENGTH,
   ALT_TEXT_MIN_LENGTH,
-} from './constants/alt-text.constants';
+} from '../constants/alt-text.constants';
 import {
   MAX_IMAGES_PER_CAT,
   MAX_IMAGE_BYTES,
   MAX_IMAGE_MB,
-} from './constants/image-limits.constants';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole } from '../users/enums/user-role.enum';
+} from '../constants/image-limits.constants';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { UserRole } from '../../users/enums/user-role.enum';
 
 @ApiTags('admin-cats')
 @Roles(UserRole.Admin, UserRole.CatManager)

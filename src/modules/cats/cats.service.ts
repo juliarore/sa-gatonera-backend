@@ -10,7 +10,7 @@ import { rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { Brackets, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { AdoptionRequest } from '../adoption-requests/entities/adoption-request.entity';
-import { Characteristic } from '../characteristics/characteristic.entity';
+import { Characteristic } from '../characteristics/entities/characteristic.entity';
 import { CatImage } from '../cat-images/entities/cat-image.entity';
 import { Cat } from './entities/cat.entity';
 import { AdminCatDetailDto } from './dto/admin/admin-cat-detail.dto';

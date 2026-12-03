@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsAltText } from '../validators/alt-text.validator';
+import { IsAltText } from '../validators/alt-text.validators';
 import { Trim } from '../../../common/validators/text.validators';
 import {
   ALT_TEXT_MAX_LENGTH,

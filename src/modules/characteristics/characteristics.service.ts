@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Characteristic } from './characteristic.entity';
+import { Characteristic } from './entities/characteristic.entity';
 import { CharacteristicDto } from './dto/characteristic.dto';
 import { PublicCharacteristicDto } from './dto/public-characteristic.dto';
 

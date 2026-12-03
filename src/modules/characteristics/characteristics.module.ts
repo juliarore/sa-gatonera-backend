@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AdminCharacteristicsController } from './admin-characteristics.controller';
-import { Characteristic } from './characteristic.entity';
+import { AdminCharacteristicsController } from './controllers/admin-characteristics.controller';
+import { Characteristic } from './entities/characteristic.entity';
 import { CharacteristicsService } from './characteristics.service';
 
 @Module({

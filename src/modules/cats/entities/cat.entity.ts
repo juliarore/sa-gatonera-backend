@@ -10,7 +10,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { CatImage } from '../../cat-images/entities/cat-image.entity';
-import { Characteristic } from '../../characteristics/characteristic.entity';
+import { Characteristic } from '../../characteristics/entities/characteristic.entity';
 import { ActivityLevel, CatGender, CatStatus, Compatibility } from '../enums';
 
 @Entity('cats')
