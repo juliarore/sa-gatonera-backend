@@ -14,7 +14,7 @@ Aquest repositori conté només el backend. El frontend (Angular) és en un repo
 
 ## Requisits
 
-- Node.js 24
+- Node.js 24 (versió 24.15 o superior)
 - npm
 - Docker Desktop
 
@@ -32,9 +32,9 @@ Aquest repositori conté només el backend. El frontend (Angular) és en un repo
    cp .env.example .env
    ```
 
-   Configurar les credencials de la base de dades i les variables necessàries. El fitxer `.env` no s'ha de pujar al repositori.
+   Canviar `DB_PASSWORD` i substituir `JWT_SECRET` per una cadena aleatòria pròpia d'almenys 32 caràcters (la d'exemple és pública i no és segura). El fitxer `.env` no s'ha de pujar al repositori.
 
-3. Iniciar la base de dades:
+3. Amb Docker Desktop en marxa, iniciar la base de dades:
 
    ```bash
    docker compose up -d
@@ -46,36 +46,60 @@ Aquest repositori conté només el backend. El frontend (Angular) és en un repo
    npm run migration:run
    ```
 
-5. Carregar les dades d'exemple:
+5. Carregar les dades d'exemple (només per a desenvolupament; si es torna a executar, sobreescriu els gats d'exemple):
 
    ```bash
    npm run seed
    ```
 
-6. Iniciar el servidor:
+6. Crear un usuari per accedir al _backoffice_:
+
+   ```bash
+   npm run user:create -- --email admin@exemple.cat --name "Administrador" --role admin
+   ```
+
+   Rols disponibles: `admin`, `cat_manager`, `request_manager` i `content_manager`. L'accés al _backoffice_ és a `/admin/login` del frontend.
+
+   La contrasenya (entre 10 i 128 caràcters) es demana dues vegades per terminal.
+
+7. Iniciar el servidor:
 
    ```bash
    npm run start:dev
    ```
 
-L'API estarà disponible a `http://localhost:3000/api`.
+   L'API estarà disponible a `http://localhost:3000/api`.
 
-La documentació de l'API es pot consultar a `http://localhost:3000/api/docs`.
+   La documentació de l'API es pot consultar a `http://localhost:3000/api/docs`.
 
 ## Variables d'entorn
 
-Les variables necessàries per configurar la connexió amb PostgreSQL i l'origen autoritzat del frontend es troben al fitxer `.env.example`, que serveix de plantilla per crear el fitxer `.env`.
+El fitxer `.env.example` serveix de plantilla per crear el fitxer `.env`. `DB_HOST`, `PORT` i `NODE_ENV` són opcionals i no hi surten.
+
+| Variable                            | Descripció                                                     |
+| ----------------------------------- | -------------------------------------------------------------- |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Credencials de PostgreSQL                                      |
+| `DB_HOST`, `DB_PORT`                | Adreça de la base de dades (per defecte `localhost` i `5432`)  |
+| `FRONTEND_URL`                      | Origen autoritzat del frontend (CORS)                          |
+| `JWT_SECRET`                        | Clau per signar les sessions; mínim 32 caràcters               |
+| `JWT_EXPIRES_IN`                    | Durada de la sessió (per defecte `8h`)                         |
+| `TRUST_PROXY`                       | `true` només si hi ha un servidor intermediari davant de l'API |
+| `NODE_ENV`                          | Amb `production`, la cookie de sessió només s'envia per HTTPS  |
+| `PORT`                              | Port de l'API (per defecte `3000`)                             |
 
 ## Comandes disponibles
 
-| Comanda                      | Descripció                                 |
-| ---------------------------- | ------------------------------------------ |
-| `npm run start:dev`          | Inicia el servidor en mode desenvolupament |
-| `npm run build`              | Compila el projecte                        |
-| `npm run migration:generate` | Genera una migració                        |
-| `npm run migration:run`      | Executa les migracions pendents            |
-| `npm run migration:revert`   | Reverteix l'última migració                |
-| `npm run seed`               | Carrega les dades d'exemple                |
+| Comanda                    | Descripció                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| `npm run start:dev`        | Inicia el servidor en mode desenvolupament                                   |
+| `npm run build`            | Compila el projecte                                                          |
+| `npm run migration:run`    | Executa les migracions pendents                                              |
+| `npm run migration:revert` | Reverteix l'última migració                                                  |
+| `npm run seed`             | Carrega les dades d'exemple                                                  |
+| `npm test`                 | Executa els tests unitaris                                                   |
+| `npm run test:e2e`         | Executa els tests d'extrem a extrem (cal `.env` i la base de dades en marxa) |
+| `npm run lint`             | Revisa el codi amb oxlint                                                    |
+| `npm run user:create`      | Crea un usuari del _backoffice_                                              |
 
 ## Base de dades
 
