@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import { DataSource } from 'typeorm';
 
-process.loadEnvFile();
+// In containers the variables come from the environment and there is no .env file.
+if (existsSync('.env')) process.loadEnvFile();
 
 export default new DataSource({
   type: 'postgres',

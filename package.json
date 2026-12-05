@@ -19,13 +19,16 @@
     "test:cov": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --coverage",
     "test:debug": "node --inspect-brk --experimental-vm-modules -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "typeorm": "typeorm-ts-node-commonjs -d src/database/data-source.ts",
+    "migration:run:prod": "typeorm -d dist/database/data-source.js migration:run",
     "migration:generate": "npm run typeorm -- migration:generate",
     "migration:run": "npm run typeorm -- migration:run",
     "seed": "ts-node src/database/seeds/seed.ts",
+    "seed:prod": "node dist/database/seeds/seed.js --insert-only",
     "seed:clean-uploads": "ts-node src/database/seeds/clean-uploads.ts",
     "migration:revert": "npm run typeorm -- migration:revert",
     "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
-    "user:create": "ts-node src/database/scripts/create-user.ts"
+    "user:create": "ts-node src/database/scripts/create-user.ts",
+    "user:create:prod": "node dist/database/scripts/create-user.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

@@ -7,6 +7,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AUTH_COOKIE_NAME } from './common/constants/auth.constants';
+import { isSwaggerEnabled } from './common/utils/swagger-enabled';
 import { parseTrustProxy } from './common/utils/trust-proxy';
 
 async function bootstrap() {
@@ -29,15 +30,17 @@ async function bootstrap() {
     }),
   );
 
-  const config = new DocumentBuilder()
-    .setTitle('Sa Gatonera API')
-    .addCookieAuth(AUTH_COOKIE_NAME)
-    .build();
-  SwaggerModule.setup(
-    'api/docs',
-    app,
-    SwaggerModule.createDocument(app, config),
-  );
+  if (isSwaggerEnabled(process.env.SWAGGER_ENABLED, process.env.NODE_ENV)) {
+    const config = new DocumentBuilder()
+      .setTitle('Sa Gatonera API')
+      .addCookieAuth(AUTH_COOKIE_NAME)
+      .build();
+    SwaggerModule.setup(
+      'api/docs',
+      app,
+      SwaggerModule.createDocument(app, config),
+    );
+  }
 
   await app.listen(process.env.PORT ?? 3000);
 }
