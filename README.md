@@ -76,16 +76,17 @@ Aquest repositori conté només el backend. El frontend (Angular) és en un repo
 
 El fitxer `.env.example` serveix de plantilla per crear el fitxer `.env`. `DB_HOST`, `PORT` i `NODE_ENV` són opcionals i no hi surten.
 
-| Variable                            | Descripció                                                     |
-| ----------------------------------- | -------------------------------------------------------------- |
-| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Credencials de PostgreSQL                                      |
-| `DB_HOST`, `DB_PORT`                | Adreça de la base de dades (per defecte `localhost` i `5432`)  |
-| `FRONTEND_URL`                      | Origen autoritzat del frontend (CORS)                          |
-| `JWT_SECRET`                        | Clau per signar les sessions; mínim 32 caràcters               |
-| `JWT_EXPIRES_IN`                    | Durada de la sessió (per defecte `8h`)                         |
-| `TRUST_PROXY`                       | `true` només si hi ha un servidor intermediari davant de l'API |
-| `NODE_ENV`                          | Amb `production`, la cookie de sessió només s'envia per HTTPS  |
-| `PORT`                              | Port de l'API (per defecte `3000`)                             |
+| Variable                            | Descripció                                                      |
+| ----------------------------------- | --------------------------------------------------------------- |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Credencials de PostgreSQL                                       |
+| `DB_HOST`, `DB_PORT`                | Adreça de la base de dades (per defecte `localhost` i `5432`)   |
+| `FRONTEND_URL`                      | Origen autoritzat del frontend (CORS)                           |
+| `JWT_SECRET`                        | Clau per signar les sessions; mínim 32 caràcters                |
+| `JWT_EXPIRES_IN`                    | Durada de la sessió (per defecte `8h`)                          |
+| `TRUST_PROXY`                       | `true` només si hi ha un servidor intermediari davant de l'API  |
+| `NODE_ENV`                          | Amb `production`, la cookie de sessió només s'envia per HTTPS   |
+| `PORT`                              | Port de l'API (per defecte `3000`)                              |
+| `SWAGGER_ENABLED`                   | Publica `/api/docs`; si no es defineix, només fora de producció |
 
 ## Comandes disponibles
 
@@ -110,3 +111,64 @@ Per aturar el contenidor sense eliminar les dades:
 ```bash
 docker compose down
 ```
+
+## Desplegament en producció
+
+En un VPS Ubuntu amb Docker Engine i el _plugin_ Docker Compose. El DNS de `API_DOMAIN` ha d'apuntar al servidor i els ports 80 i 443 han d'estar oberts. Totes les comandes s'executen des de la carpeta del backend.
+
+Configurar (només la primera vegada) i omplir els valors:
+
+```bash
+cp .env.production.example .env.production
+chmod 600 .env.production
+nano .env.production
+```
+
+Aixecar els serveis:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+```
+
+Executar les migracions (també insereixen les característiques dels gats):
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml exec backend npm run migration:run:prod
+```
+
+Crear l'usuari administrador (la contrasenya es demana per terminal). Dins del contenidor s'utilitza `user:create:prod`, la versió compilada de `user:create`:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml exec backend npm run user:create:prod -- --email admin@exemple.cat --name "Administrador" --role admin
+```
+
+Carregar els gats de demostració (opcional). Insereix 22 gats amb les seves característiques i copia les fotos al volum `uploads`:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml exec backend npm run seed:prod
+```
+
+Si ja hi ha algun gat a la base de dades, no carrega res. Per afegir igualment els gats de demostració que falten, cal afegir `-- --force` al final de la comanda. Els gats existents no es modifiquen mai; un gat amb el mateix identificador d'URL (`slug`) que un de demostració fa que aquest no s'insereixi.
+
+Per esborrar els gats de demostració: entrar a `/admin/cats` del frontend amb un usuari `admin` o `cat_manager`, prémer la icona de la paperera de cada gat i confirmar amb **Eliminar**. També s'esborren les seves fotos. Un gat amb sol·licituds d'adopció no es pot eliminar: cal esborrar abans les sol·licituds o canviar l'estat del gat. La llista no distingeix els gats de demostració dels reals; els noms són a `src/database/seeds/cats.seed.ts`.
+
+Veure els registres:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml logs -f --tail=100
+```
+
+Actualitzar a una versió nova:
+
+```bash
+git pull
+docker compose --env-file .env.production -f docker-compose.prod.yml build backend
+docker compose --env-file .env.production -f docker-compose.prod.yml run --rm backend npm run migration:run:prod
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+```
+
+Si ha canviat el `Caddyfile`, cal afegir `docker compose --env-file .env.production -f docker-compose.prod.yml restart caddy`.
+
+La base de dades, les imatges i els certificats es guarden en volums de Docker. **No** s'ha d'executar `down -v`, perquè els esborra.
+
+El frontend crida `/api` i `/uploads` en el seu propi domini. Al repositori `sa-gatonera-frontend` cal descomentar les redireccions de `netlify.toml` i substituir `https://BACKEND_URL` per `https://` seguit del valor de `API_DOMAIN`. La cookie de sessió és `Secure` i `SameSite=Strict`, per tant el _backoffice_ necessita aquest _proxy_ i HTTPS.

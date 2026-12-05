@@ -1,0 +1,10 @@
+.git
+node_modules
+dist
+coverage
+uploads
+test
+.env*
+*.tsbuildinfo
+**/.DS_Store
+.vscode
