@@ -7,3 +7,4 @@ export * from './cat-status.enum';
 export * from './compatibility.enum';
 export * from './compatible-with.enum';
 export * from './public-cats-sort.enum';
+export * from './recommendation-reason-code.enum';

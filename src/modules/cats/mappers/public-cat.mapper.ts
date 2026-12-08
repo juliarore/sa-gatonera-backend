@@ -30,7 +30,7 @@ export function toPublicCatDto(cat: Cat): PublicCatDto {
   };
 }
 
-function toPublicPairedCatDto(cat: Cat): PublicPairedCatDto {
+export function toPublicPairedCatDto(cat: Cat): PublicPairedCatDto {
   const { slug, name, gender, coverImageUrl, coverImageAlt } =
     toPublicCatDto(cat);
   return { slug, name, gender, coverImageUrl, coverImageAlt };

@@ -22,6 +22,10 @@ import { FeaturedSummaryDto } from './dto/admin/featured-summary.dto';
 import { PublicCatDetailDto } from './dto/public/public-cat-detail.dto';
 import { PublicCatDto, PublicCatsPageDto } from './dto/public/public-cat.dto';
 import { PublicCatsPageQueryDto } from './dto/public/public-cats-page-query.dto';
+import {
+  CatRecommendationsDto,
+  CatRecommendationsRequestDto,
+} from './dto/public/cat-recommendations.dto';
 import { UpdateCatDto } from './dto/admin/update-cat.dto';
 import {
   AdminCatsSort,
@@ -35,6 +39,7 @@ import {
 import { getAdoptionFee } from './utils/adoption-fee';
 import { getAgeGroup, getBirthDateRange } from './utils/age-group';
 import { getAgeLabel } from './utils/age-label';
+import { recommendCats } from './utils/recommendations';
 import { toCatImageDto } from '../cat-images/mappers/cat-image.mapper';
 import { toCatCharacteristicDtos } from './mappers/cat-characteristics.mapper';
 import { coded } from '../../common/errors/coded-exception';
@@ -46,6 +51,7 @@ import { resolveSortOrder } from '../../common/utils/sort-order';
 import {
   toPublicCatDetailDto,
   toPublicCatDto,
+  toPublicPairedCatDto,
 } from './mappers/public-cat.mapper';
 import { slugify } from './utils/slug';
 import { CAT_UPLOADS_DIR } from '../cat-images/constants/image-storage.constants';
@@ -215,6 +221,41 @@ export class CatsService {
       page,
       pageSize,
       totalPages: Math.ceil(total / pageSize),
+    };
+  }
+
+  async findRecommendations(
+    preferences: CatRecommendationsRequestDto,
+  ): Promise<CatRecommendationsDto> {
+    const { age, gender, characteristics, activityLevel } = preferences;
+
+    // Sense cap d'aquestes no hi ha res amb què puntuar els gats.
+    if (!age && !gender && !characteristics?.length && !activityLevel) {
+      throw coded(
+        BadRequestException,
+        'Provide at least one of these preferences: age, gender, characteristics, activityLevel.',
+        CatErrorCode.NO_SCORABLE_PREFERENCES,
+      );
+    }
+
+    // Un codi mal escrit abaixaria totes les puntuacions sense avisar; per això es notifica.
+    if (characteristics?.length) {
+      await this.assertCharacteristicCodesExist(characteristics);
+    }
+
+    // Només es poden adoptar els gats disponibles. Es carreguen tots perquè una
+    // parella només és vàlida si els dos gats són a la llista.
+    const availableCats = await this.createPublicCatsQuery().getMany();
+
+    return {
+      items: recommendCats(availableCats, preferences).map(
+        ({ cat, pairedCat, score, reasons }) => ({
+          cat: toPublicCatDto(cat),
+          pairedCat: pairedCat && toPublicPairedCatDto(pairedCat),
+          score: Math.round(score),
+          reasons,
+        }),
+      ),
     };
   }
 
