@@ -74,7 +74,7 @@ export class PublicCatsController {
     summary: 'Up to 3 available cats that best match the adopter preferences.',
     description: [
       'needsCats, needsDogs and needsChildren are excluding: only cats marked "yes" remain.',
-      'The score weighs age (20), gender (10), characteristics (40, proportional to the selected characteristics the cat has) and activity level (30), over the weights of the preferences sent.',
+      'The score weighs age (20), gender (10), characteristics (40, proportional to the selected characteristics the cat has), activity level (30) and compatibility (30, a single criterion whatever the number of requirements, always met by the cats that remain), over the weights of the preferences sent. Compatibility alone is not enough: at least one of age, gender, characteristics or activityLevel is required.',
       'Cats adopted together take a single slot and are only listed if both are available and pass the excluding criteria.',
       'Ordered by the rounded score; ties: urgent cats first, then the longest-waiting.',
     ].join(' '),

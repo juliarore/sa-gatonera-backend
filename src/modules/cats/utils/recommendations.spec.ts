@@ -75,11 +75,11 @@ describe('scoreCat', () => {
     expect(match).toMatchObject({ score: 0, reasons: [] });
   });
 
-  it('lists the requirements met without adding points', () => {
+  it('adds the compatibility weight once, whatever the number of requirements', () => {
     const match = scoreCat(
       cat('a'),
       {
-        activityLevel: ActivityLevel.MEDIUM,
+        activityLevel: ActivityLevel.HIGH,
         needsCats: true,
         needsDogs: false,
         needsChildren: true,
@@ -87,9 +87,8 @@ describe('scoreCat', () => {
       NOW,
     );
 
-    expect(match.score).toBe(100);
+    expect(match.score).toBe(50);
     expect(match.reasons).toEqual([
-      { code: RecommendationReasonCode.ACTIVITY },
       {
         code: RecommendationReasonCode.COMPATIBILITY,
         with: [CompatibleWith.CATS, CompatibleWith.CHILDREN],
@@ -122,7 +121,7 @@ describe('recommendCats', () => {
       [
         cat('worse', { adoptionGroupId: 'g', gender: CatGender.MALE }),
         cat('best', { adoptionGroupId: 'g' }),
-        cat('single', { gender: CatGender.MALE }),
+        cat('single', { entryDate: '2026-01-01' }),
       ],
       { gender: CatGender.FEMALE },
       NOW,
@@ -132,6 +131,47 @@ describe('recommendCats', () => {
       ['best', 'worse'],
       ['single', undefined],
     ]);
+  });
+
+  it('keeps a cat that only matches the requested compatibility', () => {
+    const result = recommendCats(
+      [cat('a')],
+      { gender: CatGender.MALE, needsDogs: true },
+      NOW,
+    );
+
+    expect(result.map((item) => item.score)).toEqual([75]);
+  });
+
+  it('discards a cat with no matches', () => {
+    expect(
+      ids([cat('match'), cat('no-match', { gender: CatGender.MALE })]),
+    ).toEqual(['match']);
+  });
+
+  it('keeps a pair whose representative matches even if the other scores 0', () => {
+    const result = recommendCats(
+      [
+        cat('zero', { adoptionGroupId: 'g', gender: CatGender.MALE }),
+        cat('match', { adoptionGroupId: 'g' }),
+      ],
+      { gender: CatGender.FEMALE },
+      NOW,
+    );
+
+    expect(result.map((item) => [item.cat.id, item.pairedCat?.id])).toEqual([
+      ['match', 'zero'],
+    ]);
+  });
+
+  it('returns nothing when every cat scores 0', () => {
+    expect(
+      ids([
+        cat('single', { gender: CatGender.MALE }),
+        cat('p1', { adoptionGroupId: 'g', gender: CatGender.MALE }),
+        cat('p2', { adoptionGroupId: 'g', gender: CatGender.MALE }),
+      ]),
+    ).toEqual([]);
   });
 
   it('discards a cat whose partner is not available', () => {
@@ -161,7 +201,13 @@ describe('recommendCats', () => {
     ];
 
     expect(ids(cats)).toEqual(['urgent', 'oldest', 'recent']);
-    expect(ids([cats[0], cats[1]])).toEqual(['recent', 'low-score']);
+    const result = recommendCats(
+      [cats[0], cats[1]],
+      { gender: CatGender.FEMALE, activityLevel: ActivityLevel.MEDIUM },
+      NOW,
+    );
+
+    expect(result.map((item) => item.cat.id)).toEqual(['recent', 'low-score']);
   });
 
   it('treats scores that round to the same number as a tie', () => {

@@ -42,7 +42,7 @@ export const catCharacteristicsSeed: Record<string, string[]> = {
   shaila: ['curious', 'playful', 'sociable'],
   arya: ['independent', 'curious', 'shy'],
   caramelo: ['playful', 'affectionate', 'sociable', 'mischievous'],
-  dana: ['shy', 'curious'],
+  dana: ['shy', 'curious', 'fearful'],
   maia: ['sociable', 'docile', 'affectionate', 'curious'],
   kael: ['mischievous', 'playful', 'dominant'],
   kira: ['affectionate', 'shy', 'submissive', 'playful'],

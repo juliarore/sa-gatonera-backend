@@ -11,7 +11,13 @@ import {
 import { getAgeGroup } from './age-group';
 
 // Quant compta cada preferència en la puntuació.
-const WEIGHTS = { age: 20, gender: 10, characteristics: 40, activity: 30 };
+const WEIGHTS = {
+  age: 20,
+  gender: 10,
+  characteristics: 40,
+  activity: 30,
+  compatibility: 30,
+};
 const MAX_RECOMMENDATIONS = 3;
 
 export interface Recommendation {
@@ -36,7 +42,10 @@ export function recommendCats(
   // Els gats que s'adopten junts han d'aparèixer com un sol resultat.
   const grouped = groupPairs(scored);
   // Els millors primer, i només uns quants perquè es puguin comparar.
-  return grouped.sort(compareRecommendations).slice(0, MAX_RECOMMENDATIONS);
+  return grouped
+    .filter(({ score }) => score > 0)
+    .sort(compareRecommendations)
+    .slice(0, MAX_RECOMMENDATIONS);
 }
 
 // Només s'accepta "yes": amb "unknown" no podem garantir que sigui segur.
@@ -112,7 +121,10 @@ export function scoreCat(
     preferences.needsChildren && CompatibleWith.CHILDREN,
   ].filter((target) => !!target);
 
+  // Un sol criteri: el filtre previ ja garanteix que el gat compleix tot el demanat.
   if (metRequirements.length > 0) {
+    pointsAtStake += WEIGHTS.compatibility;
+    points += WEIGHTS.compatibility;
     reasons.push({
       code: RecommendationReasonCode.COMPATIBILITY,
       with: metRequirements,

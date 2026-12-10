@@ -94,6 +94,29 @@ describe('Cat recommendations', () => {
       });
     });
 
+    it('scores the requested compatibility together with the preferences', async () => {
+      getMany.mockResolvedValue([
+        {
+          id: '1',
+          slug: 'nala',
+          name: 'Nala',
+          birthDate: '2020-01-01',
+          gender: CatGender.FEMALE,
+          compatibleWithDogs: Compatibility.YES,
+          adoptionGroupId: null,
+          characteristics: [],
+          images: [],
+        },
+      ]);
+
+      const { items } = await service.findRecommendations({
+        gender: CatGender.MALE,
+        needsDogs: true,
+      });
+
+      expect(items.map(({ score }) => score)).toEqual([75]);
+    });
+
     it('rounds the score and maps the pair', async () => {
       const base = {
         birthDate: '2020-01-01',
