@@ -5,8 +5,10 @@ import { EMAIL_MAX_LENGTH } from '../../../common/constants/request-validation.c
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
+  USER_NAME_MAX_LENGTH,
 } from '../constants/user-validation.constants';
 import { normalizeEmail } from '../../../common/utils/normalize-email';
+import { IsRequiredText } from '../../../common/validators/text.validators';
 
 export function IsAccountEmail(): PropertyDecorator {
   return applyDecorators(
@@ -16,6 +18,10 @@ export function IsAccountEmail(): PropertyDecorator {
     IsEmail(),
     MaxLength(EMAIL_MAX_LENGTH),
   );
+}
+
+export function IsUserName(): PropertyDecorator {
+  return applyDecorators(IsRequiredText(), MaxLength(USER_NAME_MAX_LENGTH));
 }
 
 export function IsPassword(): PropertyDecorator {

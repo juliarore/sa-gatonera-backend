@@ -46,6 +46,7 @@ describe('Auth', () => {
   let ipCounter = 0;
   let users: Map<string, User>;
   let recordLogin: jest.Mock;
+  let findByIdWithPassword: jest.Mock;
 
   beforeAll(async () => {
     const passwordHash = await hashPassword(PASSWORD);
@@ -66,6 +67,9 @@ describe('Auth', () => {
       ].map((user) => [user.id, user]),
     );
     recordLogin = jest.fn();
+    findByIdWithPassword = jest.fn((id: string) =>
+      Promise.resolve(users.get(id) ?? null),
+    );
     const usersService = {
       findById: (id: string) => Promise.resolve(users.get(id) ?? null),
       findByEmailWithPassword: (email: string) =>
@@ -73,6 +77,15 @@ describe('Auth', () => {
           [...users.values()].find((u) => u.email === email) ?? null,
         ),
       recordLogin,
+      findByIdWithPassword,
+      updateName: (id: string, name: string) => {
+        users.get(id)!.name = name;
+        return Promise.resolve();
+      },
+      updatePasswordHash: (id: string, hash: string) => {
+        users.get(id)!.passwordHash = hash;
+        return Promise.resolve();
+      },
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -103,7 +116,11 @@ describe('Auth', () => {
     app.set('trust proxy', true);
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
   });
@@ -234,5 +251,132 @@ describe('Auth', () => {
     );
     await login('cat@example.com', PASSWORD, '10.9.9.10').expect(200);
     expect(res.body.message).toBe('Too many requests, please try again later');
+  });
+
+  describe('profile', () => {
+    const NEW_PASSWORD = 'brand-new-password';
+    let ip: string;
+    let cookie: string;
+    let server: ReturnType<NestExpressApplication['getHttpServer']>;
+
+    beforeEach(async () => {
+      server = app.getHttpServer();
+      ip = `10.1.${++ipCounter}.1`;
+      const user = users.get('u-req')!;
+      user.name = 'u-req';
+      user.passwordHash = await hashPassword(PASSWORD);
+      user.lastLoginAt = new Date('2026-01-02T03:04:05.000Z');
+      cookie = (await login('req@example.com', PASSWORD)).headers['set-cookie'];
+    });
+
+    const send = (
+      method: 'get' | 'patch' | 'put',
+      path: string,
+      body?: object,
+      session: string | null = cookie,
+    ) => {
+      const req = request(server)[method](path).set('X-Forwarded-For', ip);
+      if (session) req.set('Cookie', session);
+      return body ? req.send(body) : req;
+    };
+    const changePassword = (currentPassword: string, newPassword: string) =>
+      send('put', '/auth/me/password', { currentPassword, newPassword });
+
+    it('returns the own profile without secrets', async () => {
+      const res = await send('get', '/auth/me').expect(200);
+      expect(res.body).toEqual({
+        id: 'u-req',
+        name: 'u-req',
+        email: 'req@example.com',
+        role: 'request_manager',
+        lastLoginAt: '2026-01-02T03:04:05.000Z',
+      });
+    });
+
+    it('updates only the trimmed name', async () => {
+      const res = await send('patch', '/auth/me/name', {
+        name: '  Anna Puig ',
+      }).expect(200);
+      expect(res.body).toMatchObject({
+        name: 'Anna Puig',
+        email: 'req@example.com',
+        role: 'request_manager',
+      });
+      expect(users.get('u-req')!.name).toBe('Anna Puig');
+      expect(res.body.passwordHash).toBeUndefined();
+    });
+
+    it.each([
+      ['empty', { name: '' }],
+      ['blank', { name: '   ' }],
+      ['too long', { name: 'a'.repeat(101) }],
+      ['not a string', { name: 5 }],
+      ['missing', {}],
+      ['with email', { name: 'Anna', email: 'other@example.com' }],
+      ['with role', { name: 'Anna', role: 'admin' }],
+    ])('rejects name update: %s', async (_label, body) => {
+      await send('patch', '/auth/me/name', body).expect(400);
+      expect(users.get('u-req')!.name).toBe('u-req');
+      expect(users.get('u-req')!.role).toBe(UserRole.RequestManager);
+    });
+
+    it('changes the password and keeps the session', async () => {
+      await changePassword(PASSWORD, NEW_PASSWORD).expect(204);
+      await send('get', '/auth/me').expect(200);
+      expect(
+        await verifyPassword(NEW_PASSWORD, users.get('u-req')!.passwordHash),
+      ).toBe(true);
+      await login('req@example.com', PASSWORD).expect(401);
+      await login('req@example.com', NEW_PASSWORD).expect(200);
+    });
+
+    it('rejects a wrong current password with 400, never 401', async () => {
+      const res = await changePassword('wrong-password', NEW_PASSWORD).expect(
+        400,
+      );
+      expect(res.body.code).toBe('INVALID_CURRENT_PASSWORD');
+      expect(
+        await verifyPassword(PASSWORD, users.get('u-req')!.passwordHash),
+      ).toBe(true);
+    });
+
+    it('rejects a new password equal to the current one', async () => {
+      const res = await changePassword(PASSWORD, PASSWORD).expect(400);
+      expect(res.body.code).toBe('PASSWORD_UNCHANGED');
+    });
+
+    it.each([
+      ['too short', 'short'],
+      ['too long', 'a'.repeat(129)],
+    ])('rejects a new password that is %s', async (_label, newPassword) => {
+      await changePassword(PASSWORD, newPassword).expect(400);
+    });
+
+    it('limits password changes to 5 per minute', async () => {
+      for (let i = 0; i < 5; i++) {
+        await changePassword('wrong-password', NEW_PASSWORD).expect(400);
+      }
+      const res = await changePassword(PASSWORD, NEW_PASSWORD).expect(429);
+      expect(res.body.message).toBe(RATE_LIMIT_ERROR_MESSAGE);
+    });
+
+    it('returns 401 when the user disappears before the password check', async () => {
+      findByIdWithPassword.mockResolvedValueOnce(null);
+      const res = await changePassword(PASSWORD, NEW_PASSWORD).expect(401);
+      expect(res.body.code).toBe('UNAUTHENTICATED');
+    });
+
+    it('requires a session and an active user', async () => {
+      await send('get', '/auth/me', undefined, null).expect(401);
+      await send('patch', '/auth/me/name', { name: 'A' }, null).expect(401);
+      await changePassword(PASSWORD, NEW_PASSWORD)
+        .set('Cookie', 'access_token=bad')
+        .expect(401);
+
+      users.get('u-req')!.isActive = false;
+      await send('patch', '/auth/me/name', { name: 'A' }).expect(401);
+      await changePassword(PASSWORD, NEW_PASSWORD).expect(401);
+      users.get('u-req')!.isActive = true;
+    });
   });
 });

@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Patch,
+  Post,
+  Put,
+  Res,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   ApiBadRequestResponse,
@@ -13,7 +22,10 @@ import {
   AUTH_COOKIE_NAME,
   AUTH_COOKIE_PATH,
 } from '../../common/constants/auth.constants';
-import { LOGIN_RATE_LIMIT } from '../../common/constants/rate-limit.constants';
+import {
+  LOGIN_RATE_LIMIT,
+  PASSWORD_CHANGE_RATE_LIMIT,
+} from '../../common/constants/rate-limit.constants';
 import type { EnvironmentVariables } from '../../common/config/env.validation';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -24,7 +36,10 @@ import { ALL_USER_ROLES } from '../users/enums/user-role.enum';
 import { User } from '../users/entities/user.entity';
 import { AuthService } from './auth.service';
 import { AuthUserDto } from './dto/auth-user.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { ProfileDto } from './dto/profile.dto';
+import { UpdateNameDto } from './dto/update-name.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -78,9 +93,38 @@ export class AuthController {
 
   @Get('me')
   @Roles(...ALL_USER_ROLES)
-  @ApiOperation({ summary: 'Returns the authenticated user' })
-  @ApiOkResponse({ type: AuthUserDto })
-  me(@CurrentUser() user: User): AuthUserDto {
-    return this.authService.toAuthUser(user);
+  @ApiOperation({ summary: 'Returns the authenticated user profile' })
+  @ApiOkResponse({ type: ProfileDto })
+  me(@CurrentUser() user: User): ProfileDto {
+    return this.authService.toProfile(user);
+  }
+
+  @Patch('me/name')
+  @Roles(...ALL_USER_ROLES)
+  @ApiOperation({ summary: 'Updates the name of the authenticated user' })
+  @ApiOkResponse({ type: ProfileDto })
+  @ApiBadRequestResponse({ description: 'Invalid body' })
+  updateName(
+    @CurrentUser() user: User,
+    @Body() dto: UpdateNameDto,
+  ): Promise<ProfileDto> {
+    return this.authService.updateName(user, dto.name);
+  }
+
+  @Put('me/password')
+  @Roles(...ALL_USER_ROLES)
+  @HttpCode(204)
+  @RateLimit(PASSWORD_CHANGE_RATE_LIMIT)
+  @ApiOperation({ summary: 'Changes the password of the authenticated user' })
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse({
+    description:
+      'Invalid body, wrong current password (INVALID_CURRENT_PASSWORD) or unchanged password (PASSWORD_UNCHANGED)',
+  })
+  async changePassword(
+    @CurrentUser() user: User,
+    @Body() dto: ChangePasswordDto,
+  ): Promise<void> {
+    await this.authService.changePassword(user, dto);
   }
 }
