@@ -17,7 +17,7 @@ export class AdminDashboardController {
   @ApiOperation({
     summary: 'Returns the back-office dashboard summary',
     description:
-      'Available to any authenticated role. Each section is included only for the roles allowed to see it and omitted otherwise: cats (admin, cat_manager), adoptionRequests and contactRequests (admin, request_manager).',
+      'Available to any authenticated role. Each section is included only for the roles allowed to see it and omitted otherwise: catCounts (every role, counters only), cats (admin, cat_manager), adoptionRequests and contactRequests (admin, request_manager).',
   })
   @ApiOkResponse({ type: DashboardDto })
   getDashboard(@CurrentUser() user: User): Promise<DashboardDto> {

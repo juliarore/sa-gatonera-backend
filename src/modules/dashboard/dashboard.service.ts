@@ -35,6 +35,7 @@ type SectionLoaders = {
 @Injectable()
 export class DashboardService {
   private readonly loaders: SectionLoaders = {
+    catCounts: () => this.countCats(),
     cats: () => this.getCats(),
     adoptionRequests: () => this.getAdoptionRequests(),
     contactRequests: () => this.getContactRequests(),
@@ -62,13 +63,11 @@ export class DashboardService {
   }
 
   private async getCats(): Promise<DashboardCatsDto> {
-    const [counts, featured, urgent] = await Promise.all([
-      this.countCats(),
+    const [featured, urgent] = await Promise.all([
       this.catsService.findHomeFeatured(),
       this.findUrgentCats(),
     ]);
     return {
-      counts,
       featuredCats: featured.map(toFeaturedCatDto),
       urgentCats: urgent.map(toUrgentCatDto),
     };

@@ -58,9 +58,6 @@ export class DashboardCatCountsDto {
 }
 
 export class DashboardCatsDto {
-  @ApiProperty({ type: DashboardCatCountsDto })
-  counts: DashboardCatCountsDto;
-
   @ApiProperty({
     type: [DashboardFeaturedCatDto],
     description:
@@ -132,6 +129,13 @@ export class DashboardContactRequestsDto {
 }
 
 export class DashboardDto {
+  @ApiPropertyOptional({
+    type: DashboardCatCountsDto,
+    description:
+      'Read-only cat counters. Available to every role; no other cat data is exposed with it',
+  })
+  catCounts?: DashboardCatCountsDto;
+
   @ApiPropertyOptional({
     type: DashboardCatsDto,
     description: 'Only for roles admin and cat_manager',

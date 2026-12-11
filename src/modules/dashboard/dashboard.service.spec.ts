@@ -118,16 +118,30 @@ describe('DashboardService', () => {
   });
 
   it.each([
-    [UserRole.Admin, ['cats', 'adoptionRequests', 'contactRequests']],
-    [UserRole.CatManager, ['cats']],
-    [UserRole.RequestManager, ['adoptionRequests', 'contactRequests']],
-    [UserRole.ContentManager, []],
+    [
+      UserRole.Admin,
+      ['catCounts', 'cats', 'adoptionRequests', 'contactRequests'],
+    ],
+    [UserRole.CatManager, ['catCounts', 'cats']],
+    [
+      UserRole.RequestManager,
+      ['catCounts', 'adoptionRequests', 'contactRequests'],
+    ],
+    [UserRole.ContentManager, ['catCounts']],
   ])('returns only the sections allowed for %s', async (role, sections) => {
     const dashboard = await service.getDashboard(role);
     expect(Object.keys(dashboard).sort()).toEqual([...sections].sort());
+    expect(dashboard.catCounts).toEqual({
+      available: 4,
+      fostered: 2,
+      reserved: 1,
+      adopted: 7,
+      urgent: 3,
+    });
     if (!sections.includes('cats')) {
       expect(findHomeFeatured).not.toHaveBeenCalled();
-      expect(calls).toHaveLength(0);
+      expect(calls.filter(([name]) => name === 'getMany')).toHaveLength(0);
+      expect(calls.filter(([name]) => name === 'getRawOne')).toHaveLength(1);
     }
     if (!sections.includes('adoptionRequests')) {
       expect(adoptionFind).not.toHaveBeenCalled();
@@ -138,13 +152,6 @@ describe('DashboardService', () => {
   it('maps the cats section', async () => {
     const { cats } = await service.getDashboard(UserRole.CatManager);
     expect(cats).toEqual({
-      counts: {
-        available: 4,
-        fostered: 2,
-        reserved: 1,
-        adopted: 7,
-        urgent: 3,
-      },
       featuredCats: [
         {
           id: 'f1',
