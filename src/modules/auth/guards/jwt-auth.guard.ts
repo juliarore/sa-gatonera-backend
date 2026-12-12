@@ -1,16 +1,10 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AUTH_COOKIE_NAME } from '../../../common/constants/auth.constants';
 import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
-import { coded } from '../../../common/errors/coded-exception';
 import type { AuthenticatedRequest } from '../../../common/types/authenticated-request.type';
 import { AuthService } from '../auth.service';
-import { AuthErrorCode } from '../enums/auth-error-code.enum';
+import { unauthenticated } from '../utils/unauthenticated';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -30,11 +24,7 @@ export class JwtAuthGuard implements CanActivate {
     const cookies = request.cookies as Record<string, unknown> | undefined;
     const token = cookies?.[AUTH_COOKIE_NAME];
     if (typeof token !== 'string' || !token) {
-      throw coded(
-        UnauthorizedException,
-        'Authentication required',
-        AuthErrorCode.Unauthenticated,
-      );
+      throw unauthenticated();
     }
     request.user = await this.authService.authenticate(token);
     return true;

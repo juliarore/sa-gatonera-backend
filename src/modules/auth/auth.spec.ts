@@ -1,7 +1,7 @@
 import { Controller, Get, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -231,6 +231,26 @@ describe('Auth', () => {
     users.delete('u-cat');
     await request(server).get('/auth/me').set('Cookie', cookie).expect(401);
     users.set('u-cat', user);
+  });
+
+  it('signs only the subject and still accepts tokens that carry a role', async () => {
+    const jwt = app.get(JwtService);
+    const res = await login('cat@example.com', PASSWORD).expect(200);
+    const token = /access_token=([^;]+)/.exec(
+      String(res.headers['set-cookie']),
+    )![1];
+    expect(Object.keys(jwt.decode<object>(token)).sort()).toEqual([
+      'exp',
+      'iat',
+      'sub',
+    ]);
+
+    const oldToken = jwt.sign({ sub: 'u-cat', role: UserRole.Admin });
+    const me = await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Cookie', `access_token=${oldToken}`)
+      .expect(200);
+    expect(me.body.role).toBe('cat_manager');
   });
 
   it('logout clears the cookie', async () => {

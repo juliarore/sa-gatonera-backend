@@ -14,6 +14,7 @@ import { ProfileDto } from './dto/profile.dto';
 import { AuthErrorCode } from './enums/auth-error-code.enum';
 import { JwtPayload } from './types/jwt-payload.type';
 import { hashPassword, verifyPassword } from './utils/password-hash';
+import { unauthenticated } from './utils/unauthenticated';
 
 @Injectable()
 export class AuthService {
@@ -38,7 +39,7 @@ export class AuthService {
       );
     }
     await this.usersService.recordLogin(user.id);
-    const payload: JwtPayload = { sub: user.id, role: user.role };
+    const payload: JwtPayload = { sub: user.id };
     const token = await this.jwtService.signAsync(payload);
     return { user: this.toAuthUser(user), token };
   }
@@ -51,11 +52,7 @@ export class AuthService {
       ? await this.usersService.findById(payload.sub)
       : null;
     if (!user || !user.isActive) {
-      throw coded(
-        UnauthorizedException,
-        'Authentication required',
-        AuthErrorCode.Unauthenticated,
-      );
+      throw unauthenticated();
     }
     return user;
   }
@@ -65,13 +62,9 @@ export class AuthService {
   }
 
   toProfile(user: User): ProfileDto {
-    return {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
+    return Object.assign(this.toAuthUser(user), {
       lastLoginAt: user.lastLoginAt,
-    };
+    });
   }
 
   async updateName(user: User, name: string): Promise<ProfileDto> {
@@ -82,11 +75,7 @@ export class AuthService {
   async changePassword(user: User, dto: ChangePasswordDto): Promise<void> {
     const stored = await this.usersService.findByIdWithPassword(user.id);
     if (!stored) {
-      throw coded(
-        UnauthorizedException,
-        'Authentication required',
-        AuthErrorCode.Unauthenticated,
-      );
+      throw unauthenticated();
     }
     if (!(await verifyPassword(dto.currentPassword, stored.passwordHash))) {
       throw coded(
