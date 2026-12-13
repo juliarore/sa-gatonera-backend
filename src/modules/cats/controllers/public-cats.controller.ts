@@ -74,15 +74,15 @@ export class PublicCatsController {
     summary: 'Up to 3 available cats that best match the adopter preferences.',
     description: [
       'needsCats, needsDogs and needsChildren are excluding: only cats marked "yes" remain.',
-      'The score weighs age (20), gender (10), characteristics (40, proportional to the selected characteristics the cat has), activity level (30) and compatibility (30, a single criterion whatever the number of requirements, always met by the cats that remain), over the weights of the preferences sent. Compatibility alone is not enough: at least one of age, gender, characteristics or activityLevel is required.',
+      'The score weighs age (20), gender (10), characteristics (40, proportional to the selected characteristics the cat has), activity level (30) and compatibility (30, a single criterion whatever the number of requirements, always met by the cats that remain), over the sum of all the weights; a preference not sent counts as fully met. Cats that match nothing of what was sent are left out.',
+      'Without any of age, gender, characteristics or activityLevel, the urgent and longest-waiting cats that pass the excluding criteria are returned one by one, with a score of 100.',
       'Cats adopted together take a single slot and are only listed if both are available and pass the excluding criteria.',
       'Ordered by the rounded score; ties: urgent cats first, then the longest-waiting.',
     ].join(' '),
   })
   @ApiOkResponse({ type: CatRecommendationsDto })
   @ApiBadRequestResponse({
-    description:
-      'Invalid body, unknown characteristic codes, or none of age, gender, characteristics and activityLevel was sent',
+    description: 'Invalid body or unknown characteristic codes',
   })
   recommend(
     @Body() dto: CatRecommendationsRequestDto,

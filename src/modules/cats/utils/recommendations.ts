@@ -2,6 +2,7 @@ import {
   CatRecommendationsRequestDto,
   RecommendationReasonDto,
 } from '../dto/public/cat-recommendations.dto';
+import { COMPATIBILITY_FIELDS } from '../constants/recommendation.constants';
 import { Cat } from '../entities/cat.entity';
 import {
   Compatibility,
@@ -10,7 +11,6 @@ import {
 } from '../enums';
 import { getAgeGroup } from './age-group';
 
-// Quant compta cada preferència en la puntuació.
 const WEIGHTS = {
   age: 20,
   gender: 10,
@@ -18,52 +18,57 @@ const WEIGHTS = {
   activity: 30,
   compatibility: 30,
 };
-const MAX_RECOMMENDATIONS = 3;
+const TOTAL_WEIGHT = Object.values(WEIGHTS).reduce(
+  (total, weight) => total + weight,
+  0,
+);
+export const MAX_RECOMMENDATIONS = 3;
 
 export interface Recommendation {
   cat: Cat;
   pairedCat: Cat | null;
-  /** De 0 a 100, sense arrodonir. */
+  points: number;
   score: number;
   reasons: RecommendationReasonDto[];
 }
 
-/** Rep els gats disponibles i retorna els millors per a la persona adoptant. */
 export function recommendCats(
   availableCats: Cat[],
   preferences: CatRecommendationsRequestDto,
   now: Date = new Date(),
 ): Recommendation[] {
-  // Algunes necessitats no són negociables: aquests gats es descarten abans de puntuar.
   const suitableCats = availableCats.filter((cat) =>
     meetsRequirements(cat, preferences),
   );
   const scored = suitableCats.map((cat) => scoreCat(cat, preferences, now));
-  // Els gats que s'adopten junts han d'aparèixer com un sol resultat.
   const grouped = groupPairs(scored);
-  // Els millors primer, i només uns quants perquè es puguin comparar.
   return grouped
-    .filter(({ score }) => score > 0)
+    .filter(({ points }) => points > 0)
     .sort(compareRecommendations)
     .slice(0, MAX_RECOMMENDATIONS);
 }
 
-// Només s'accepta "yes": amb "unknown" no podem garantir que sigui segur.
 function meetsRequirements(
   cat: Cat,
-  { needsCats, needsDogs, needsChildren }: CatRecommendationsRequestDto,
+  preferences: CatRecommendationsRequestDto,
 ): boolean {
-  return (
-    (!needsCats || cat.compatibleWithCats === Compatibility.YES) &&
-    (!needsDogs || cat.compatibleWithDogs === Compatibility.YES) &&
-    (!needsChildren || cat.compatibleWithChildren === Compatibility.YES)
+  return getRequestedCompatibility(preferences).every(
+    (target) => cat[COMPATIBILITY_FIELDS[target]] === Compatibility.YES,
   );
 }
 
-/**
- * Puntuació = punts obtinguts / punts en joc. Les preferències que no s'han
- * enviat ni sumen ni penalitzen.
- */
+export function getRequestedCompatibility({
+  needsCats,
+  needsDogs,
+  needsChildren,
+}: CatRecommendationsRequestDto): CompatibleWith[] {
+  return [
+    needsCats && CompatibleWith.CATS,
+    needsDogs && CompatibleWith.DOGS,
+    needsChildren && CompatibleWith.CHILDREN,
+  ].filter((target) => !!target);
+}
+
 export function scoreCat(
   cat: Cat,
   preferences: CatRecommendationsRequestDto,
@@ -91,13 +96,11 @@ export function scoreCat(
   }
 
   if (characteristics?.length) {
-    // Un codi repetit no ha de comptar dues vegades.
     const wanted = [...new Set(characteristics)];
     const catCodes = cat.characteristics.map(({ code }) => code);
     const matched = wanted.filter((code) => catCodes.includes(code));
 
     pointsAtStake += WEIGHTS.characteristics;
-    // Les coincidències parcials compten: cada característica val la mateixa part.
     if (matched.length > 0) {
       points += WEIGHTS.characteristics * (matched.length / wanted.length);
       reasons.push({
@@ -115,13 +118,8 @@ export function scoreCat(
     }
   }
 
-  const metRequirements = [
-    preferences.needsCats && CompatibleWith.CATS,
-    preferences.needsDogs && CompatibleWith.DOGS,
-    preferences.needsChildren && CompatibleWith.CHILDREN,
-  ].filter((target) => !!target);
+  const metRequirements = getRequestedCompatibility(preferences);
 
-  // Un sol criteri: el filtre previ ja garanteix que el gat compleix tot el demanat.
   if (metRequirements.length > 0) {
     pointsAtStake += WEIGHTS.compatibility;
     points += WEIGHTS.compatibility;
@@ -131,13 +129,11 @@ export function scoreCat(
     });
   }
 
-  const score = (points / pointsAtStake) * 100;
-  return { cat, pairedCat: null, score, reasons };
+  const unansweredPoints = TOTAL_WEIGHT - pointsAtStake;
+  const score = ((points + unansweredPoints) / TOTAL_WEIGHT) * 100;
+  return { cat, pairedCat: null, points, score, reasons };
 }
 
-/**
- * Deixa un sol resultat per parella: el gat més ben classificat, amb l'altre adjunt. Si la parella no és a la llista (no està disponible o no és adequada), no es poden adoptar i es descarten.
- */
 function groupPairs(scored: Recommendation[]): Recommendation[] {
   const grouped: Recommendation[] = [];
 
@@ -161,9 +157,6 @@ function groupPairs(scored: Recommendation[]): Recommendation[] {
   return grouped;
 }
 
-/**
- * Negatiu si `a` va primer. La puntuació es compara tal com la veu l'usuari (arrodonida); en cas d'empat, primer els urgents i després els que fa més temps que esperen.
- */
 function compareRecommendations(a: Recommendation, b: Recommendation): number {
   return (
     Math.round(b.score) - Math.round(a.score) ||

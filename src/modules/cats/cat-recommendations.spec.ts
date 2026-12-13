@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { plainToInstance } from 'class-transformer';
@@ -54,11 +53,17 @@ describe('Cat recommendations', () => {
     let service: CatsService;
     let where: jest.Mock;
     let getMany: jest.Mock;
+    let andWhere: jest.Mock;
+    let orderBy: jest.Mock;
+    let take: jest.Mock;
 
     beforeEach(async () => {
       const qb = {
         leftJoinAndSelect: () => qb,
         where: jest.fn(),
+        andWhere: (andWhere = jest.fn().mockReturnThis()),
+        orderBy: (orderBy = jest.fn().mockReturnThis()),
+        take: (take = jest.fn().mockReturnThis()),
         getMany: (getMany = jest.fn().mockResolvedValue([])),
       };
       where = qb.where.mockReturnValue(qb);
@@ -75,15 +80,51 @@ describe('Cat recommendations', () => {
     });
 
     it.each([
-      ['an empty body', {}],
-      ['only excluding criteria', { needsCats: true, needsDogs: true }],
-    ])('rejects %s with a 400', async (_label, preferences) => {
-      const result = service.findRecommendations(preferences);
+      ['every answer indifferent', {}, []],
+      [
+        'only compatibilities',
+        { needsDogs: true, needsChildren: true },
+        ['cat.compatibleWithDogs', 'cat.compatibleWithChildren'],
+      ],
+    ])(
+      'returns the longest-waiting cats at 100 with %s',
+      async (_label, preferences, columns) => {
+        const base = {
+          birthDate: '2020-01-01',
+          gender: CatGender.FEMALE,
+          adoptionGroupId: 'g',
+          characteristics: [],
+          images: [],
+        };
+        getMany.mockResolvedValue(
+          ['1', '2', '3'].map((id) => ({ ...base, id, slug: id, name: id })),
+        );
 
-      await expect(result).rejects.toThrow(BadRequestException);
-      await expect(result).rejects.toThrow('at least one');
-      expect(getMany).not.toHaveBeenCalled();
-    });
+        const { items } = await service.findRecommendations(preferences);
+
+        expect(
+          items.map(({ cat, pairedCat, score }) => [
+            cat.slug,
+            pairedCat,
+            score,
+          ]),
+        ).toEqual([
+          ['1', null, 100],
+          ['2', null, 100],
+          ['3', null, 100],
+        ]);
+        expect(andWhere.mock.calls.map(([condition]) => condition)).toEqual(
+          columns.map((column) => `${column} = :compatible`),
+        );
+        expect(orderBy).toHaveBeenCalledWith({
+          'cat.isUrgent': 'DESC',
+          'cat.entryDate': 'ASC',
+          'cat.createdAt': 'ASC',
+          'cat.id': 'ASC',
+        });
+        expect(take).toHaveBeenCalledWith(3);
+      },
+    );
 
     it('only considers available cats', async () => {
       await expect(
@@ -114,7 +155,7 @@ describe('Cat recommendations', () => {
         needsDogs: true,
       });
 
-      expect(items.map(({ score }) => score)).toEqual([75]);
+      expect(items.map(({ score }) => score)).toEqual([92]);
     });
 
     it('rounds the score and maps the pair', async () => {
@@ -142,7 +183,7 @@ describe('Cat recommendations', () => {
       });
 
       expect(items).toHaveLength(1);
-      expect(items[0].score).toBe(25);
+      expect(items[0].score).toBe(77);
       expect(items[0].cat.slug).toBe('nala');
       expect(items[0].pairedCat).toEqual({
         slug: 'simba',

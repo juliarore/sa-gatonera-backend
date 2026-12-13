@@ -15,7 +15,7 @@ function cat(id: string, overrides: Partial<Cat> = {}): Cat {
   return Object.assign(new Cat(), {
     id,
     gender: CatGender.FEMALE,
-    birthDate: '2022-01-01', // adult
+    birthDate: '2022-01-01',
     activityLevel: ActivityLevel.MEDIUM,
     compatibleWithCats: Compatibility.YES,
     compatibleWithDogs: Compatibility.YES,
@@ -36,7 +36,7 @@ const ids = (cats: Cat[], preferences = { gender: CatGender.FEMALE }) =>
   recommendCats(cats, preferences, NOW).map((item) => item.cat.id);
 
 describe('scoreCat', () => {
-  it('scores the example of the report: 60 of 70 points = 85.71', () => {
+  it('counts the unanswered criteria as met: 120 of 130 points = 92.31', () => {
     const match = scoreCat(
       cat('a', {
         characteristics: withCodes('affectionate', 'playful', 'curious'),
@@ -49,7 +49,7 @@ describe('scoreCat', () => {
       NOW,
     );
 
-    expect(match.score).toBeCloseTo(85.714285, 5);
+    expect(match.score).toBeCloseTo(92.307692, 5);
     expect(match.reasons).toEqual([
       { code: RecommendationReasonCode.AGE },
       { code: RecommendationReasonCode.GENDER },
@@ -60,7 +60,7 @@ describe('scoreCat', () => {
     ]);
   });
 
-  it('scores 0 with no reasons when nothing matches', () => {
+  it('scores no points and no reasons when nothing matches', () => {
     const match = scoreCat(
       cat('a'),
       {
@@ -72,7 +72,7 @@ describe('scoreCat', () => {
       NOW,
     );
 
-    expect(match).toMatchObject({ score: 0, reasons: [] });
+    expect(match).toMatchObject({ points: 0, reasons: [] });
   });
 
   it('adds the compatibility weight once, whatever the number of requirements', () => {
@@ -87,7 +87,7 @@ describe('scoreCat', () => {
       NOW,
     );
 
-    expect(match.score).toBe(50);
+    expect(match.score).toBeCloseTo(76.923076, 5);
     expect(match.reasons).toEqual([
       {
         code: RecommendationReasonCode.COMPATIBILITY,
@@ -140,7 +140,7 @@ describe('recommendCats', () => {
       NOW,
     );
 
-    expect(result.map((item) => item.score)).toEqual([75]);
+    expect(result.map((item) => Math.round(item.score))).toEqual([92]);
   });
 
   it('discards a cat with no matches', () => {
@@ -164,7 +164,7 @@ describe('recommendCats', () => {
     ]);
   });
 
-  it('returns nothing when every cat scores 0', () => {
+  it('returns nothing when no cat scores points', () => {
     expect(
       ids([
         cat('single', { gender: CatGender.MALE }),
@@ -213,8 +213,8 @@ describe('recommendCats', () => {
   it('treats scores that round to the same number as a tie', () => {
     const codes = Array.from({ length: 41 }, (_, index) => `c${index}`);
     const cats = [
-      cat('14.29'),
-      cat('13.94-urgent', {
+      cat('53.85'),
+      cat('53.66-urgent', {
         gender: CatGender.MALE,
         isUrgent: true,
         characteristics: withCodes(...codes.slice(0, 10)),
@@ -232,8 +232,8 @@ describe('recommendCats', () => {
     );
 
     expect(result.map((item) => item.cat.id)).toEqual([
-      '13.94-urgent',
-      '14.29',
+      '53.66-urgent',
+      '53.85',
     ]);
   });
 
@@ -247,6 +247,67 @@ describe('recommendCats', () => {
     ];
 
     expect(ids(cats)).toEqual(['p1', 'a', 'b']);
+  });
+
+  it('shows 77 to the two best matches of a partly answered request', () => {
+    const result = recommendCats(
+      [
+        cat('caramelo', {
+          gender: CatGender.MALE,
+          birthDate: '2025-05-10',
+          activityLevel: ActivityLevel.HIGH,
+        }),
+        cat('leia', { adoptionGroupId: 'g', birthDate: '2025-08-20' }),
+        cat('neo', {
+          adoptionGroupId: 'g',
+          gender: CatGender.MALE,
+          birthDate: '2025-08-20',
+          activityLevel: ActivityLevel.LOW,
+        }),
+      ],
+      {
+        age: AgeGroup.YOUNG,
+        gender: CatGender.MALE,
+        needsDogs: true,
+        needsChildren: true,
+        activityLevel: ActivityLevel.MEDIUM,
+      },
+      NOW,
+    );
+
+    expect(
+      result.map((item) => [
+        item.cat.id,
+        item.pairedCat?.id,
+        Math.round(item.score),
+      ]),
+    ).toEqual([
+      ['caramelo', undefined, 77],
+      ['leia', 'neo', 77],
+    ]);
+  });
+
+  it('discards a cat that fails the only requested age', () => {
+    expect(recommendCats([cat('a')], { age: AgeGroup.SENIOR }, NOW)).toEqual(
+      [],
+    );
+  });
+
+  it('keeps the plain percentage when every criterion is answered', () => {
+    const match = scoreCat(
+      cat('a', { characteristics: withCodes('playful') }),
+      {
+        age: AgeGroup.ADULT,
+        gender: CatGender.MALE,
+        characteristics: ['playful', 'shy'],
+        activityLevel: ActivityLevel.MEDIUM,
+        needsCats: true,
+      },
+      NOW,
+    );
+
+    expect(match.points).toBe(100);
+    expect(match.score).toBeCloseTo((100 / 130) * 100, 5);
   });
 
   it('returns nothing when there are no candidates', () => {

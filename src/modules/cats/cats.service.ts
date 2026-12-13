@@ -8,7 +8,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { Brackets, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
+import {
+  Brackets,
+  EntityManager,
+  In,
+  IsNull,
+  Not,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 import { AdoptionRequest } from '../adoption-requests/entities/adoption-request.entity';
 import { Characteristic } from '../characteristics/entities/characteristic.entity';
 import { CatImage } from '../cat-images/entities/cat-image.entity';
@@ -39,7 +47,12 @@ import {
 import { getAdoptionFee } from './utils/adoption-fee';
 import { getAgeGroup, getBirthDateRange } from './utils/age-group';
 import { getAgeLabel } from './utils/age-label';
-import { recommendCats } from './utils/recommendations';
+import {
+  getRequestedCompatibility,
+  MAX_RECOMMENDATIONS,
+  recommendCats,
+  scoreCat,
+} from './utils/recommendations';
 import { toCatImageDto } from '../cat-images/mappers/cat-image.mapper';
 import { toCatCharacteristicDtos } from './mappers/cat-characteristics.mapper';
 import { coded } from '../../common/errors/coded-exception';
@@ -59,6 +72,7 @@ import {
   FEATURED_CATS_FILTER,
   MAX_FEATURED_CATS,
 } from './constants/featured-cats.constants';
+import { COMPATIBILITY_FIELDS } from './constants/recommendation.constants';
 
 const TIE_BREAK: Record<string, SortOrder> = {
   'cat.createdAt': 'ASC',
@@ -97,11 +111,16 @@ const ADMIN_CATS_ORDER: Record<AdminCatsSort, [string, SortOrder]> = {
   ],
 };
 
-const COMPATIBILITY_COLUMNS: Record<CompatibleWith, string> = {
-  [CompatibleWith.CATS]: 'cat.compatibleWithCats',
-  [CompatibleWith.DOGS]: 'cat.compatibleWithDogs',
-  [CompatibleWith.CHILDREN]: 'cat.compatibleWithChildren',
-};
+function whereCompatible(
+  qb: SelectQueryBuilder<Cat>,
+  targets: CompatibleWith[],
+): void {
+  targets.forEach((target) => {
+    qb.andWhere(`cat.${COMPATIBILITY_FIELDS[target]} = :compatible`, {
+      compatible: Compatibility.YES,
+    });
+  });
+}
 
 const ACCENTED = 'àáâäèéêëìíîïòóôöùúûüçñ';
 const UNACCENTED = 'aaaaeeeeiiiioooouuuucn';
@@ -130,13 +149,6 @@ function normalizeSearch(value: string): string {
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '');
 }
-
-const FEATURED_FILL_ORDER: Record<string, SortOrder> = {
-  'cat.isUrgent': 'DESC',
-  'cat.entryDate': 'ASC',
-  'cat.createdAt': 'ASC',
-  'cat.id': 'ASC',
-};
 
 @Injectable()
 export class CatsService {
@@ -176,11 +188,7 @@ export class CatsService {
       );
     }
 
-    compatible?.forEach((target) => {
-      qb.andWhere(`${COMPATIBILITY_COLUMNS[target]} = :compatible`, {
-        compatible: Compatibility.YES,
-      });
-    });
+    whereCompatible(qb, compatible ?? []);
 
     if (traits?.length) {
       await this.assertCharacteristicCodesExist(traits);
@@ -229,34 +237,41 @@ export class CatsService {
   ): Promise<CatRecommendationsDto> {
     const { age, gender, characteristics, activityLevel } = preferences;
 
-    // Sense cap d'aquestes no hi ha res amb què puntuar els gats.
-    if (!age && !gender && !characteristics?.length && !activityLevel) {
-      throw coded(
-        BadRequestException,
-        'Provide at least one of these preferences: age, gender, characteristics, activityLevel.',
-        CatErrorCode.NO_SCORABLE_PREFERENCES,
-      );
-    }
-
-    // Un codi mal escrit abaixaria totes les puntuacions sense avisar; per això es notifica.
     if (characteristics?.length) {
       await this.assertCharacteristicCodesExist(characteristics);
     }
 
-    // Només es poden adoptar els gats disponibles. Es carreguen tots perquè una
-    // parella només és vàlida si els dos gats són a la llista.
-    const availableCats = await this.createPublicCatsQuery().getMany();
+    const hasScoringPreferences = !!(
+      age ||
+      gender ||
+      characteristics?.length ||
+      activityLevel
+    );
+    const recommendations = hasScoringPreferences
+      ? recommendCats(await this.createPublicCatsQuery().getMany(), preferences)
+      : (await this.findLongestWaiting(preferences)).map((cat) =>
+          scoreCat(cat, preferences),
+        );
 
     return {
-      items: recommendCats(availableCats, preferences).map(
-        ({ cat, pairedCat, score, reasons }) => ({
-          cat: toPublicCatDto(cat),
-          pairedCat: pairedCat && toPublicPairedCatDto(pairedCat),
-          score: Math.round(score),
-          reasons,
-        }),
-      ),
+      items: recommendations.map(({ cat, pairedCat, score, reasons }) => ({
+        cat: toPublicCatDto(cat),
+        pairedCat: pairedCat && toPublicPairedCatDto(pairedCat),
+        score: Math.round(score),
+        reasons,
+      })),
     };
+  }
+
+  private findLongestWaiting(
+    preferences: CatRecommendationsRequestDto,
+  ): Promise<Cat[]> {
+    const qb = this.createPublicCatsQuery();
+    whereCompatible(qb, getRequestedCompatibility(preferences));
+    return qb
+      .orderBy(PUBLIC_CATS_ORDER[PublicCatsSort.URGENT])
+      .take(MAX_RECOMMENDATIONS)
+      .getMany();
   }
 
   async findPublicFeatured(): Promise<PublicCatDto[]> {
@@ -266,7 +281,7 @@ export class CatsService {
   async findHomeFeatured(): Promise<Cat[]> {
     const featured = await this.createPublicCatsQuery()
       .andWhere('cat.isFeatured = true')
-      .orderBy(FEATURED_FILL_ORDER)
+      .orderBy(PUBLIC_CATS_ORDER[PublicCatsSort.URGENT])
       .take(MAX_FEATURED_CATS)
       .getMany();
 
@@ -278,7 +293,7 @@ export class CatsService {
               featured.length > 0 ? 'cat.id NOT IN (:...featuredIds)' : '1 = 1',
               { featuredIds: featured.map(({ id }) => id) },
             )
-            .orderBy(FEATURED_FILL_ORDER)
+            .orderBy(PUBLIC_CATS_ORDER[PublicCatsSort.URGENT])
             .take(missing)
             .getMany()
         : [];
