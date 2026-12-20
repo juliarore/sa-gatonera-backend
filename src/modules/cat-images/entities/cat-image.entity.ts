@@ -28,6 +28,15 @@ export class CatImage {
   @Column({ name: 'image_url', type: 'text' })
   imageUrl: string;
 
+  @Column({ name: 'image_base', type: 'text', nullable: true })
+  imageBase: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  width: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  height: number | null;
+
   @Column({ name: 'alt_text', type: 'text' })
   altText: string;
 
