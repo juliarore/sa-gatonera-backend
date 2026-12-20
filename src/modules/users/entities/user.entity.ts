@@ -23,7 +23,7 @@ export class User {
   @Column({ name: 'password_hash', type: 'text', select: false })
   passwordHash: string;
 
-  @Column({ type: 'enum', enum: UserRole, enumName: 'users_role_enum' })
+  @Column({ type: 'enum', enum: UserRole })
   role: UserRole;
 
   @Column({ name: 'is_active', type: 'boolean', default: true })
