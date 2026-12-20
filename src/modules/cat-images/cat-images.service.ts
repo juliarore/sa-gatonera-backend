@@ -1,6 +1,3 @@
-import { randomInt } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
 import {
   BadRequestException,
   ConflictException,
@@ -16,20 +13,15 @@ import { CatImageErrorCode } from './enums/cat-image-error-code.enum';
 import { toCatImageDto } from './mappers/cat-image.mapper';
 import { coded } from '../../common/errors/coded-exception';
 import { UploadedImage } from './types/uploaded-image.type';
+import {
+  removeFiles,
+  removeImageFiles,
+  storeImageVariants,
+} from './utils/image-files';
 import { ImageProcessingError } from './utils/image-processing-error';
 import { processImage } from './utils/process-image';
-import { ImageVariant } from './types/processed-image.type';
-import {
-  CAT_UPLOADS_DIR,
-  IMAGE_NAME_CHARS,
-} from './constants/image-storage.constants';
 import { MAX_IMAGES_PER_CAT } from './constants/image-limits.constants';
 import { POSITION_OFFSET } from './constants/image-order.constants';
-
-const IMAGE_URL_PREFIX = '/uploads/cats/';
-
-const variantFileName = (base: string, width: number, format: string) =>
-  `${base}-${width}.${format}`;
 
 @Injectable()
 export class CatImagesService {
@@ -51,7 +43,7 @@ export class CatImagesService {
       throw new BadRequestException('An image file is required');
     }
 
-    const processed = await this.process(file.buffer);
+    const processed = await this.toVariants(file.buffer);
     const written: string[] = [];
 
     try {
@@ -72,26 +64,14 @@ export class CatImagesService {
             );
           }
 
-          const base = await this.writeVariants(
-            cat.slug,
-            processed.variants,
-            written,
-          );
-          const cover = processed.variants
-            .filter(({ format }) => format === 'jpg')
-            .reduce((largest, variant) =>
-              variant.width > largest.width ? variant : largest,
-            );
+          const stored = await storeImageVariants(cat.slug, processed, written);
 
           const displayOrder = (images.at(-1)?.displayOrder ?? 0) + 1;
           const repository = manager.getRepository(CatImage);
           const image = await repository.save(
             repository.create({
               catId,
-              imageUrl: `${IMAGE_URL_PREFIX}${variantFileName(base, cover.width, cover.format)}`,
-              imageBase: `${IMAGE_URL_PREFIX}${base}`,
-              width: processed.width,
-              height: processed.height,
+              ...stored,
               altText:
                 altText ??
                 (displayOrder === 1
@@ -105,7 +85,7 @@ export class CatImagesService {
         },
       );
     } catch (error) {
-      await Promise.all(written.map((path) => rm(path, { force: true })));
+      await removeFiles(written);
       throw error;
     }
   }
@@ -153,7 +133,7 @@ export class CatImagesService {
   }
 
   async remove(catId: string, imageId: string): Promise<void> {
-    const imageUrl = await this.imagesRepository.manager.transaction(
+    const removed = await this.imagesRepository.manager.transaction(
       async (manager) => {
         await this.findCat(manager.getRepository(Cat), catId, true);
         const images = await this.listImages(manager, catId);
@@ -170,11 +150,11 @@ export class CatImagesService {
           images.filter((item) => item.id !== imageId),
         );
 
-        return image.imageUrl;
+        return image;
       },
     );
 
-    await rm(join(CAT_UPLOADS_DIR, basename(imageUrl)), { force: true });
+    await removeImageFiles([removed]);
   }
 
   private async findCat(
@@ -237,7 +217,7 @@ export class CatImagesService {
     return images.map(toCatImageDto);
   }
 
-  private async process(buffer: Buffer) {
+  private async toVariants(buffer: Buffer) {
     try {
       return await processImage(buffer);
     } catch (error) {
@@ -245,44 +225,6 @@ export class CatImagesService {
         throw coded(BadRequestException, error.message, error.code);
       }
       throw error;
-    }
-  }
-
-  private async writeVariants(
-    slug: string,
-    variants: ImageVariant[],
-    written: string[],
-  ): Promise<string> {
-    await mkdir(CAT_UPLOADS_DIR, { recursive: true });
-
-    for (;;) {
-      const suffix = Array.from(
-        { length: 6 },
-        () => IMAGE_NAME_CHARS[randomInt(IMAGE_NAME_CHARS.length)],
-      ).join('');
-      const base = `${slug}-${suffix}`;
-      const mark = written.length;
-
-      try {
-        for (const { width, format, buffer } of variants) {
-          const path = join(
-            CAT_UPLOADS_DIR,
-            variantFileName(base, width, format),
-          );
-
-          await writeFile(path, buffer, { flag: 'wx' });
-          written.push(path);
-        }
-        return base;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-          throw error;
-        }
-
-        await Promise.all(
-          written.splice(mark).map((path) => rm(path, { force: true })),
-        );
-      }
     }
   }
 }

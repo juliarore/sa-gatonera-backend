@@ -1,5 +1,11 @@
 import { ApiProperty, PickType } from '@nestjs/swagger';
 import { PublicCatDto } from './public-cat.dto';
+import {
+  IMAGE_BASE_DESCRIPTION,
+  IMAGE_BASE_EXAMPLE,
+  IMAGE_HEIGHT_DESCRIPTION,
+  IMAGE_WIDTH_DESCRIPTION,
+} from '../../../cat-images/constants/image-docs.constants';
 
 export class PublicCatImageDto {
   @ApiProperty({
@@ -7,6 +13,28 @@ export class PublicCatImageDto {
     description: 'Relative URL of the image',
   })
   url: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: IMAGE_BASE_EXAMPLE,
+    description: IMAGE_BASE_DESCRIPTION,
+  })
+  imageBase: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: IMAGE_WIDTH_DESCRIPTION,
+  })
+  width: number | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: IMAGE_HEIGHT_DESCRIPTION,
+  })
+  height: number | null;
 
   @ApiProperty()
   alt: string;
@@ -18,6 +46,9 @@ export class PublicPairedCatDto extends PickType(PublicCatDto, [
   'gender',
   'coverImageUrl',
   'coverImageAlt',
+  'coverImageBase',
+  'coverImageWidth',
+  'coverImageHeight',
 ] as const) {}
 
 export class PublicCatDetailDto extends PickType(PublicCatDto, [

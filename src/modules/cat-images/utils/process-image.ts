@@ -2,11 +2,13 @@ import sharp, { Sharp } from 'sharp';
 import {
   FLATTEN_BACKGROUND,
   IMAGE_VARIANT_WIDTHS,
+  MAX_VARIANT_WIDTH,
   JPEG_QUALITY,
   MAX_INPUT_PIXELS,
   PROCESSING_CONCURRENCY,
   SHARP_THREADS,
   WEBP_QUALITY,
+  WEBP_SMART_SUBSAMPLE,
 } from '../constants/image-processing.constants';
 import { ImageProcessingErrorCode } from '../enums/image-processing-error-code.enum';
 import {
@@ -24,6 +26,12 @@ sharp.concurrency(SHARP_THREADS);
 const limit = createConcurrencyLimiter(PROCESSING_CONCURRENCY);
 
 const TRANSPOSED_ORIENTATIONS = new Set([5, 6, 7, 8]);
+
+const variantWidths = (originalWidth: number): number[] => {
+  const largest = Math.min(originalWidth, MAX_VARIANT_WIDTH);
+
+  return [...IMAGE_VARIANT_WIDTHS.filter((item) => item < largest), largest];
+};
 
 export function processImage(
   buffer: Buffer,
@@ -73,8 +81,7 @@ async function convert(
     const transposed = TRANSPOSED_ORIENTATIONS.has(metadata.orientation ?? 1);
     const width = transposed ? rawHeight : rawWidth;
     const height = transposed ? rawWidth : rawHeight;
-    const fitting = IMAGE_VARIANT_WIDTHS.filter((item) => item <= width);
-    const widths = fitting.length > 0 ? fitting : [width];
+    const widths = variantWidths(width);
     const variants: ImageVariant[] = [];
 
     for (const variantWidth of widths) {
@@ -85,7 +92,7 @@ async function convert(
         format: 'webp',
         buffer: await open()
           .resize(resize)
-          .webp({ quality: WEBP_QUALITY })
+          .webp({ quality: WEBP_QUALITY, smartSubsample: WEBP_SMART_SUBSAMPLE })
           .toBuffer(),
       });
       variants.push({

@@ -1,6 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { AgeGroup, CatGender, Compatibility } from '../../enums';
 import { CatCharacteristicDto } from '../cat-characteristic.dto';
+import {
+  COVER_IMAGE_BASE_DESCRIPTION,
+  IMAGE_BASE_EXAMPLE,
+  IMAGE_HEIGHT_DESCRIPTION,
+  IMAGE_WIDTH_DESCRIPTION,
+} from '../../../cat-images/constants/image-docs.constants';
 
 export class PublicCatDto {
   @ApiProperty({ format: 'uuid' })
@@ -55,6 +61,28 @@ export class PublicCatDto {
 
   @ApiProperty({ type: String, nullable: true })
   coverImageAlt: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: IMAGE_BASE_EXAMPLE,
+    description: COVER_IMAGE_BASE_DESCRIPTION,
+  })
+  coverImageBase: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: IMAGE_WIDTH_DESCRIPTION,
+  })
+  coverImageWidth: number | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: IMAGE_HEIGHT_DESCRIPTION,
+  })
+  coverImageHeight: number | null;
 }
 
 export class PublicCatsPageDto {

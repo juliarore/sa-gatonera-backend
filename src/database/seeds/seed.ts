@@ -4,6 +4,10 @@ import { extname, join } from 'node:path';
 import { In } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 import dataSource from '../data-source';
+import {
+  CAT_UPLOADS_DIR,
+  CAT_UPLOADS_URL_PREFIX,
+} from '../../modules/cat-images/constants/image-storage.constants';
 import { CatImage } from '../../modules/cat-images/entities/cat-image.entity';
 import { Cat } from '../../modules/cats/entities/cat.entity';
 import {
@@ -104,8 +108,7 @@ async function load(manager: EntityManager) {
   }
   await catsRepository.save(cats);
 
-  const uploadsDir = join(process.cwd(), 'uploads', 'cats');
-  mkdirSync(uploadsDir, { recursive: true });
+  mkdirSync(CAT_UPLOADS_DIR, { recursive: true });
 
   const catIds = new Map(cats.map((cat) => [cat.slug, cat.id]));
   const catImagesRepository = manager.getRepository(CatImage);
@@ -135,7 +138,7 @@ async function load(manager: EntityManager) {
     const codeSeed = displayOrder === 1 ? slug : `${slug}-${displayOrder}`;
     const code = createHash('sha1').update(codeSeed).digest('hex').slice(0, 6);
     const fileName = `${slug}-${code}${extname(source)}`;
-    const imageUrl = `/uploads/cats/${fileName}`;
+    const imageUrl = `${CAT_UPLOADS_URL_PREFIX}${fileName}`;
     const existingUrl = existingUrls.get(`${catId}:${displayOrder}`);
 
     if (displayOrder > 1 && existingUrl && existingUrl !== imageUrl) {
@@ -145,7 +148,7 @@ async function load(manager: EntityManager) {
       continue;
     }
 
-    copyFileSync(sourcePath, join(uploadsDir, fileName));
+    copyFileSync(sourcePath, join(CAT_UPLOADS_DIR, fileName));
     catImages.push({ catId, displayOrder, imageUrl, altText });
   }
 

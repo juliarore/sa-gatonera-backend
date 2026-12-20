@@ -12,11 +12,12 @@ import {
 
 function cover(
   cat: Cat,
-): Pick<DashboardCatDto, 'coverImageUrl' | 'coverImageAlt'> {
+): Pick<DashboardCatDto, 'coverImageUrl' | 'coverImageAlt' | 'coverImageBase'> {
   const image = cat.images?.[0];
   return {
     coverImageUrl: image?.imageUrl ?? null,
     coverImageAlt: image?.altText ?? null,
+    coverImageBase: image?.imageBase ?? null,
   };
 }
 

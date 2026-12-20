@@ -25,6 +25,8 @@
     "seed": "ts-node src/database/seeds/seed.ts",
     "seed:prod": "node dist/database/seeds/seed.js --insert-only",
     "seed:clean-uploads": "ts-node src/database/seeds/clean-uploads.ts",
+    "images:migrate": "ts-node src/database/scripts/convert-legacy-images.ts",
+    "images:migrate:prod": "node dist/database/scripts/convert-legacy-images.js",
     "migration:revert": "npm run typeorm -- migration:revert",
     "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
     "user:create": "ts-node src/database/scripts/create-user.ts",

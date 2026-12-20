@@ -1,27 +1,14 @@
 import sharp from 'sharp';
+import {
+  animatedWebpBuffer,
+  corruptJpegBuffer,
+  jpegBuffer,
+  noisyImage,
+  solidImage,
+} from '../../../../test/helpers/image-fixtures';
 import { ImageProcessingErrorCode } from '../enums/image-processing-error-code.enum';
 import { ImageProcessingError } from './image-processing-error';
 import { processImage } from './process-image';
-
-const solid = (
-  width: number,
-  height: number,
-  background: sharp.Color = '#336699',
-) => sharp({ create: { width, height, channels: 3, background } });
-
-const noisy = (width: number, height: number) =>
-  sharp({
-    create: {
-      width,
-      height,
-      channels: 3,
-      background: '#808080',
-      noise: { type: 'gaussian', mean: 128, sigma: 60 },
-    },
-  });
-
-const jpeg = (width: number, height: number) =>
-  solid(width, height).jpeg().toBuffer();
 
 async function expectProcessingError(
   promise: Promise<unknown>,
@@ -38,7 +25,7 @@ async function expectProcessingError(
 
 describe('processImage', () => {
   it('creates WebP and JPG variants for every width that fits', async () => {
-    const result = await processImage(await jpeg(1400, 700));
+    const result = await processImage(await jpegBuffer(1400, 700));
 
     expect(result.width).toBe(1400);
     expect(result.height).toBe(700);
@@ -62,21 +49,38 @@ describe('processImage', () => {
     }
   });
 
-  it('never enlarges: it drops the widths greater than the original', async () => {
-    const result = await processImage(await jpeg(700, 500));
+  it.each([
+    [300, [300]],
+    [480, [480]],
+    [768, [480, 768]],
+    [960, [480, 960]],
+    [1000, [480, 960, 1000]],
+    [1272, [480, 960, 1272]],
+    [1376, [480, 960, 1272]],
+    [5000, [480, 960, 1272]],
+  ])(
+    'generates the widths %d -> %j and never enlarges',
+    async (originalWidth, widths) => {
+      const result = await processImage(await jpegBuffer(originalWidth, 20));
 
-    expect(result.variants.map(({ width }) => width)).toEqual([480, 480]);
-  });
+      expect(result.width).toBe(originalWidth);
+      expect(result.variants.map(({ width }) => width)).toEqual(
+        widths.flatMap((width) => [width, width]),
+      );
+      expect(Math.max(...result.variants.map(({ width }) => width))).toBe(
+        Math.min(originalWidth, 1272),
+      );
 
-  it('keeps the original width when it is narrower than every variant', async () => {
-    const result = await processImage(await jpeg(300, 200));
-
-    expect(result.variants.map(({ width }) => width)).toEqual([300, 300]);
-    expect(result.width).toBe(300);
-  });
+      for (const variant of result.variants) {
+        expect((await sharp(variant.buffer).metadata()).width).toBe(
+          variant.width,
+        );
+      }
+    },
+  );
 
   it('applies the EXIF orientation and reports the oriented size', async () => {
-    const source = await solid(600, 300)
+    const source = await solidImage(600, 300)
       .jpeg()
       .withExif({ IFD0: { Orientation: '6' } })
       .withMetadata({ orientation: 6 })
@@ -98,7 +102,7 @@ describe('processImage', () => {
   });
 
   it('removes every metadata block, GPS included', async () => {
-    const source = await solid(1000, 800)
+    const source = await solidImage(1000, 800)
       .jpeg()
       .withExif({
         IFD0: { Orientation: '3' },
@@ -161,13 +165,13 @@ describe('processImage', () => {
 
   it('rejects an image above the pixel limit', async () => {
     await expectProcessingError(
-      processImage(await jpeg(400, 300), { maxPixels: 100_000 }),
+      processImage(await jpegBuffer(400, 300), { maxPixels: 100_000 }),
       ImageProcessingErrorCode.TOO_MANY_PIXELS,
     );
   });
 
   it('accepts an image exactly at the pixel limit', async () => {
-    const result = await processImage(await jpeg(400, 250), {
+    const result = await processImage(await jpegBuffer(400, 250), {
       maxPixels: 100_000,
     });
 
@@ -175,14 +179,7 @@ describe('processImage', () => {
   });
 
   it('rejects an animated WebP', async () => {
-    const frames = await Promise.all(
-      ['#ff0000', '#0000ff'].map((color) =>
-        solid(100, 100, color).png().toBuffer(),
-      ),
-    );
-    const animated = await sharp(frames, { join: { animated: true } })
-      .webp({ loop: 0, delay: [100, 100] })
-      .toBuffer();
+    const animated = await animatedWebpBuffer();
 
     expect((await sharp(animated).metadata()).pages).toBe(2);
 
@@ -193,7 +190,7 @@ describe('processImage', () => {
   });
 
   it('rejects a truncated file', async () => {
-    const source = await noisy(800, 800).jpeg().toBuffer();
+    const source = await noisyImage(800, 800).jpeg().toBuffer();
 
     await expectProcessingError(
       processImage(source.subarray(0, Math.floor(source.length / 2))),
@@ -202,13 +199,8 @@ describe('processImage', () => {
   });
 
   it('rejects a file with a valid signature and garbage inside', async () => {
-    const garbage = Buffer.concat([
-      Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-      Buffer.alloc(200, 7),
-    ]);
-
     await expectProcessingError(
-      processImage(garbage),
+      processImage(corruptJpegBuffer()),
       ImageProcessingErrorCode.CORRUPT_IMAGE,
     );
   });
@@ -219,14 +211,14 @@ describe('processImage', () => {
       ImageProcessingErrorCode.UNSUPPORTED_TYPE,
     );
     await expectProcessingError(
-      processImage(await solid(50, 50).gif().toBuffer()),
+      processImage(await solidImage(50, 50).gif().toBuffer()),
       ImageProcessingErrorCode.UNSUPPORTED_TYPE,
     );
   });
 
   it('processes concurrent calls one after another', async () => {
-    const heavy = await noisy(3000, 2000).jpeg().toBuffer();
-    const light = await jpeg(60, 60);
+    const heavy = await noisyImage(3000, 2000).jpeg().toBuffer();
+    const light = await jpegBuffer(60, 60);
     const finished: string[] = [];
 
     await Promise.all([

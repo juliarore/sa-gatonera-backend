@@ -6,8 +6,6 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { rm } from 'node:fs/promises';
-import { basename, join } from 'node:path';
 import {
   Brackets,
   EntityManager,
@@ -67,7 +65,7 @@ import {
   toPublicPairedCatDto,
 } from './mappers/public-cat.mapper';
 import { slugify } from './utils/slug';
-import { CAT_UPLOADS_DIR } from '../cat-images/constants/image-storage.constants';
+import { removeImageFiles } from '../cat-images/utils/image-files';
 import {
   FEATURED_CATS_FILTER,
   MAX_FEATURED_CATS,
@@ -363,7 +361,12 @@ export class CatsService {
         'cat.createdAt',
       ])
       .leftJoin('cat.images', 'cover', 'cover.displayOrder = 1')
-      .addSelect(['cover.id', 'cover.imageUrl', 'cover.altText'])
+      .addSelect([
+        'cover.id',
+        'cover.imageUrl',
+        'cover.imageBase',
+        'cover.altText',
+      ])
       .addSelect(orderColumn, 'sort_key')
       .orderBy('sort_key', order)
       .addOrderBy('cat.createdAt', tieOrder)
@@ -411,6 +414,7 @@ export class CatsService {
         isVisible: cat.status === CatStatus.AVAILABLE,
         coverImageUrl: cat.images[0]?.imageUrl ?? null,
         coverImageAlt: cat.images[0]?.altText ?? null,
+        coverImageBase: cat.images[0]?.imageBase ?? null,
       })),
       total,
       query,
@@ -572,7 +576,7 @@ export class CatsService {
   }
 
   async deleteForAdmin(id: string): Promise<void> {
-    const imageUrls = await this.catsRepository.manager.transaction(
+    const removedImages = await this.catsRepository.manager.transaction(
       async (manager) => {
         const cats = manager.getRepository(Cat);
         const cat = await cats.findOne({
@@ -596,22 +600,19 @@ export class CatsService {
           );
         }
 
-        const images = await manager
-          .getRepository(CatImage)
-          .find({ select: { imageUrl: true }, where: { catId: id } });
+        const images = await manager.getRepository(CatImage).find({
+          select: { imageUrl: true, imageBase: true },
+          where: { catId: id },
+        });
 
         await this.releaseGroup(cats, cat);
         await cats.delete(id);
 
-        return images.map(({ imageUrl }) => imageUrl);
+        return images;
       },
     );
 
-    await Promise.all(
-      imageUrls.map((imageUrl) =>
-        rm(join(CAT_UPLOADS_DIR, basename(imageUrl)), { force: true }),
-      ),
-    );
+    await removeImageFiles(removedImages);
   }
 
   async findPairedCatOptions(catId?: string): Promise<AdoptionGroupMateDto[]> {

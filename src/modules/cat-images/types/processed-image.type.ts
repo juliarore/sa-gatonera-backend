@@ -1,4 +1,6 @@
-export type ImageVariantFormat = 'webp' | 'jpg';
+import { IMAGE_VARIANT_FORMATS } from '../constants/image-processing.constants';
+
+export type ImageVariantFormat = (typeof IMAGE_VARIANT_FORMATS)[number];
 
 export interface ImageVariant {
   width: number;

@@ -26,7 +26,13 @@ const TERMINAL_RESULTS: Record<string, unknown> = {
       id: 'c1',
       name: 'Nala',
       status: CatStatus.IN_FOSTER,
-      images: [{ imageUrl: '/uploads/cats/nala.jpeg', altText: 'Nala' }],
+      images: [
+        {
+          imageUrl: '/uploads/cats/nala.jpeg',
+          imageBase: null,
+          altText: 'Nala',
+        },
+      ],
     }),
   ],
 };
@@ -64,7 +70,13 @@ describe('DashboardService', () => {
         slug: 'luna',
         status: CatStatus.AVAILABLE,
         isUrgent: true,
-        images: [],
+        images: [
+          {
+            imageUrl: '/uploads/cats/luna-ab12cd-1272.jpg',
+            imageBase: '/uploads/cats/luna-ab12cd',
+            altText: 'Luna',
+          },
+        ],
       }),
       Object.assign(new Cat(), {
         id: 'f2',
@@ -159,8 +171,9 @@ describe('DashboardService', () => {
           slug: 'luna',
           status: 'available',
           isUrgent: true,
-          coverImageUrl: null,
-          coverImageAlt: null,
+          coverImageUrl: '/uploads/cats/luna-ab12cd-1272.jpg',
+          coverImageAlt: 'Luna',
+          coverImageBase: '/uploads/cats/luna-ab12cd',
         },
         {
           id: 'f2',
@@ -170,6 +183,7 @@ describe('DashboardService', () => {
           isUrgent: false,
           coverImageUrl: null,
           coverImageAlt: null,
+          coverImageBase: null,
         },
       ],
       urgentCats: [
@@ -179,9 +193,20 @@ describe('DashboardService', () => {
           status: 'in_foster',
           coverImageUrl: '/uploads/cats/nala.jpeg',
           coverImageAlt: 'Nala',
+          coverImageBase: null,
         },
       ],
     });
+  });
+
+  it('selects the cover base of the urgent cats', async () => {
+    await service.getDashboard(UserRole.CatManager);
+
+    expect(
+      calls
+        .filter(([name]) => name === 'addSelect')
+        .flatMap(([, args]) => args.flat()),
+    ).toContain('cover.imageBase');
   });
 
   it('applies limits, filters and order to the cat queries', async () => {

@@ -105,7 +105,12 @@ export class DashboardService {
       .createQueryBuilder('cat')
       .select(['cat.id', 'cat.name', 'cat.status'])
       .leftJoin('cat.images', 'cover', 'cover.displayOrder = 1')
-      .addSelect(['cover.id', 'cover.imageUrl', 'cover.altText'])
+      .addSelect([
+        'cover.id',
+        'cover.imageUrl',
+        'cover.imageBase',
+        'cover.altText',
+      ])
       .where('cat.isUrgent = true')
       .andWhere('cat.status <> :adopted', { adopted: CatStatus.ADOPTED })
       .orderBy('cat.entryDate', 'ASC')

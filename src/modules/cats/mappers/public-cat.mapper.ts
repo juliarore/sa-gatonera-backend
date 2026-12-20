@@ -27,13 +27,33 @@ export function toPublicCatDto(cat: Cat): PublicCatDto {
     characteristics: toCatCharacteristicDtos(cat.gender, cat.characteristics),
     coverImageUrl: cover?.imageUrl ?? null,
     coverImageAlt: cover?.altText ?? null,
+    coverImageBase: cover?.imageBase ?? null,
+    coverImageWidth: cover?.width ?? null,
+    coverImageHeight: cover?.height ?? null,
   };
 }
 
 export function toPublicPairedCatDto(cat: Cat): PublicPairedCatDto {
-  const { slug, name, gender, coverImageUrl, coverImageAlt } =
-    toPublicCatDto(cat);
-  return { slug, name, gender, coverImageUrl, coverImageAlt };
+  const {
+    slug,
+    name,
+    gender,
+    coverImageUrl,
+    coverImageAlt,
+    coverImageBase,
+    coverImageWidth,
+    coverImageHeight,
+  } = toPublicCatDto(cat);
+  return {
+    slug,
+    name,
+    gender,
+    coverImageUrl,
+    coverImageAlt,
+    coverImageBase,
+    coverImageWidth,
+    coverImageHeight,
+  };
 }
 
 export function toPublicCatDetailDto(
@@ -71,10 +91,15 @@ export function toPublicCatDetailDto(
     compatibleWithDogs,
     compatibleWithChildren,
     characteristics,
-    images: cat.images.map(({ imageUrl, altText }) => ({
-      url: imageUrl,
-      alt: altText,
-    })),
+    images: cat.images.map(
+      ({ imageUrl, imageBase, width, height, altText }) => ({
+        url: imageUrl,
+        imageBase,
+        width,
+        height,
+        alt: altText,
+      }),
+    ),
     adoptionCost: getAdoptionFee(cat),
     pairedCat: pairedCat && toPublicPairedCatDto(pairedCat),
   };

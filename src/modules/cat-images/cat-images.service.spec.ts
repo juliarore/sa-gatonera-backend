@@ -1,7 +1,28 @@
-import { readdirSync, rmSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { rm, writeFile } from 'node:fs/promises';
+import {
+  BadRequestException,
+  ConflictException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import sharp from 'sharp';
+import {
+  actualWriteFile,
+  restoreFsPromises,
+} from '../../../test/helpers/fs-mocks';
+import {
+  animatedWebpBuffer,
+  corruptJpegBuffer,
+  hugePngBuffer,
+  solidImage,
+  variantNames,
+} from '../../../test/helpers/image-fixtures';
+import {
+  emptyDir,
+  listFiles,
+  removeDir,
+  touchFiles,
+} from '../../../test/helpers/temp-uploads';
 import { Cat } from '../cats/entities/cat.entity';
 import { CatImagesService } from './cat-images.service';
 import { CatImage } from './entities/cat-image.entity';
@@ -9,18 +30,16 @@ import { CatImageErrorCode } from './enums/cat-image-error-code.enum';
 import { ImageProcessingErrorCode } from './enums/image-processing-error-code.enum';
 import { CAT_UPLOADS_DIR } from './constants/image-storage.constants';
 
-jest.mock('node:fs/promises', () => {
-  const actual = jest.requireActual('node:fs/promises');
+jest.mock('node:fs/promises', () =>
+  require('../../../test/helpers/fs-mocks').spyableFsPromises(),
+);
 
-  return { ...actual, writeFile: jest.fn(actual.writeFile) };
-});
-
-jest.mock('./constants/image-storage.constants', () => ({
-  CAT_UPLOADS_DIR: require('node:fs').mkdtempSync(
-    require('node:path').join(require('node:os').tmpdir(), 'cat-images-'),
+jest.mock('./constants/image-storage.constants', () =>
+  require('../../../test/helpers/temp-uploads').tempStorageConstants(
+    'cat-images',
+    jest.requireActual('./constants/image-storage.constants'),
   ),
-  IMAGE_NAME_CHARS: 'abcdefghijklmnopqrstuvwxyz0123456789',
-}));
+);
 
 const CAT_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -34,6 +53,30 @@ class FakeImages {
         .filter((row) => row.catId === where.catId)
         .sort((a, b) => a.displayOrder - b.displayOrder),
     );
+  }
+
+  delete(id: string) {
+    this.rows = this.rows.filter((row) => row.id !== id);
+    return Promise.resolve();
+  }
+
+  update(
+    criteria: string | { catId: string },
+    data: { displayOrder: number | (() => string) },
+  ) {
+    if (typeof criteria === 'string') {
+      const row = this.rows.find(({ id }) => id === criteria);
+
+      if (row && typeof data.displayOrder === 'number') {
+        row.displayOrder = data.displayOrder;
+      }
+    } else {
+      this.rows
+        .filter(({ catId }) => catId === criteria.catId)
+        .forEach((row) => (row.displayOrder += 1000));
+    }
+
+    return Promise.resolve();
   }
 
   create(data: Partial<CatImage>) {
@@ -51,12 +94,8 @@ class FakeImages {
   }
 }
 
-const solid = (width: number, height: number) =>
-  sharp({
-    create: { width, height, channels: 3, background: '#336699' },
-  });
-
-const files = () => readdirSync(CAT_UPLOADS_DIR).sort();
+const files = () => listFiles(CAT_UPLOADS_DIR);
+const touch = (...names: string[]) => touchFiles(CAT_UPLOADS_DIR, ...names);
 
 describe('CatImagesService.add', () => {
   let images: FakeImages;
@@ -79,20 +118,12 @@ describe('CatImagesService.add', () => {
   });
 
   afterEach(() => {
-    jest
-      .mocked(writeFile)
-      .mockImplementation(
-        jest.requireActual<typeof import('node:fs/promises')>(
-          'node:fs/promises',
-        ).writeFile,
-      );
-    for (const name of files()) {
-      rmSync(`${CAT_UPLOADS_DIR}/${name}`);
-    }
+    restoreFsPromises();
+    emptyDir(CAT_UPLOADS_DIR);
   });
 
   afterAll(() => {
-    rmSync(CAT_UPLOADS_DIR, { recursive: true, force: true });
+    removeDir(CAT_UPLOADS_DIR);
   });
 
   async function expectBadRequest(
@@ -114,7 +145,7 @@ describe('CatImagesService.add', () => {
   }
 
   it('stores every variant and fills the new columns for a JPG with EXIF', async () => {
-    const buffer = await solid(700, 1400)
+    const buffer = await solidImage(700, 1400)
       .jpeg()
       .withExif({ IFD0: { Orientation: '6' } })
       .withMetadata({ orientation: 6 })
@@ -131,6 +162,9 @@ describe('CatImagesService.add', () => {
     expect(dto).toEqual({
       id: row.id,
       imageUrl: `${base}-1272.jpg`,
+      imageBase: base,
+      width: 1400,
+      height: 700,
       altText: 'Fotografia de Nala',
       displayOrder: 1,
     });
@@ -146,20 +180,20 @@ describe('CatImagesService.add', () => {
 
   it('writes fewer variants for a small photo and points image_url to the largest JPG', async () => {
     const dto = await service.add(CAT_ID, {
-      buffer: await solid(600, 400).jpeg().toBuffer(),
+      buffer: await solidImage(600, 400).jpeg().toBuffer(),
     });
     const [row] = images.rows;
     const name = (row.imageBase as string).split('/').pop();
 
-    expect(files()).toEqual([`${name}-480.jpg`, `${name}-480.webp`]);
-    expect(dto.imageUrl).toBe(`${row.imageBase}-480.jpg`);
+    expect(files()).toEqual(variantNames(name as string, [480, 600]));
+    expect(dto.imageUrl).toBe(`${row.imageBase}-600.jpg`);
     expect(row.width).toBe(600);
     expect(row.height).toBe(400);
   });
 
   it('stores a single variant at the original width for a tiny photo', async () => {
     await service.add(CAT_ID, {
-      buffer: await solid(300, 200).jpeg().toBuffer(),
+      buffer: await solidImage(300, 200).jpeg().toBuffer(),
     });
     const [row] = images.rows;
 
@@ -181,40 +215,29 @@ describe('CatImagesService.add', () => {
 
     await service.add(CAT_ID, { buffer });
 
-    expect(files()).toHaveLength(4);
-    expect(images.rows[0].imageUrl).toMatch(/-960\.jpg$/);
+    expect(files()).toHaveLength(6);
+    expect(images.rows[0].imageUrl).toMatch(/-1000\.jpg$/);
   });
 
   it('rejects an animated WebP with ANIMATED_IMAGE', async () => {
-    const frames = await Promise.all(
-      ['#ff0000', '#0000ff'].map((color) =>
-        sharp({
-          create: { width: 60, height: 60, channels: 3, background: color },
-        })
-          .png()
-          .toBuffer(),
-      ),
+    await expectBadRequest(
+      await animatedWebpBuffer(),
+      ImageProcessingErrorCode.ANIMATED_IMAGE,
     );
-    const buffer = await sharp(frames, { join: { animated: true } })
-      .webp({ loop: 0, delay: [100, 100] })
-      .toBuffer();
-
-    await expectBadRequest(buffer, ImageProcessingErrorCode.ANIMATED_IMAGE);
   });
 
   it('rejects a corrupt file with CORRUPT_IMAGE', async () => {
-    const buffer = Buffer.concat([
-      Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-      Buffer.alloc(200, 7),
-    ]);
-
-    await expectBadRequest(buffer, ImageProcessingErrorCode.CORRUPT_IMAGE);
+    await expectBadRequest(
+      corruptJpegBuffer(),
+      ImageProcessingErrorCode.CORRUPT_IMAGE,
+    );
   });
 
   it('rejects an image with too many pixels with TOO_MANY_PIXELS', async () => {
-    const buffer = await solid(7000, 6000).png().toBuffer();
-
-    await expectBadRequest(buffer, ImageProcessingErrorCode.TOO_MANY_PIXELS);
+    await expectBadRequest(
+      await hugePngBuffer(),
+      ImageProcessingErrorCode.TOO_MANY_PIXELS,
+    );
   });
 
   it('rejects an unsupported type with UNSUPPORTED_TYPE', async () => {
@@ -231,16 +254,14 @@ describe('CatImagesService.add', () => {
   });
 
   it('removes the written variants when a write fails halfway', async () => {
-    const buffer = await solid(1400, 700).jpeg().toBuffer();
-    const actual =
-      jest.requireActual<typeof import('node:fs/promises')>('node:fs/promises');
+    const buffer = await solidImage(1400, 700).jpeg().toBuffer();
     let calls = 0;
 
     jest.mocked(writeFile).mockImplementation((...args) => {
       calls += 1;
       return calls === 4
         ? Promise.reject(new Error('disk full'))
-        : actual.writeFile(...args);
+        : actualWriteFile(...args);
     });
 
     await expect(service.add(CAT_ID, { buffer })).rejects.toThrow('disk full');
@@ -250,11 +271,32 @@ describe('CatImagesService.add', () => {
     expect(images.rows).toHaveLength(0);
   });
 
+  it('keeps the original error when the cleanup also fails', async () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const buffer = await solidImage(1400, 700).jpeg().toBuffer();
+    let calls = 0;
+
+    jest.mocked(writeFile).mockImplementation((...args) => {
+      calls += 1;
+      return calls === 4
+        ? Promise.reject(new Error('disk full'))
+        : actualWriteFile(...args);
+    });
+    jest.mocked(rm).mockRejectedValue(new Error('EACCES'));
+
+    await expect(service.add(CAT_ID, { buffer })).rejects.toThrow('disk full');
+
+    expect(error).toHaveBeenCalledTimes(3);
+    error.mockRestore();
+  });
+
   it('removes every variant when saving the row fails', async () => {
     images.failOnSave = true;
 
     await expect(
-      service.add(CAT_ID, { buffer: await solid(1400, 700).jpeg().toBuffer() }),
+      service.add(CAT_ID, {
+        buffer: await solidImage(1400, 700).jpeg().toBuffer(),
+      }),
     ).rejects.toThrow('save failed');
 
     expect(files()).toEqual([]);
@@ -272,7 +314,7 @@ describe('CatImagesService.add', () => {
     );
 
     const error = await service
-      .add(CAT_ID, { buffer: await solid(800, 600).jpeg().toBuffer() })
+      .add(CAT_ID, { buffer: await solidImage(800, 600).jpeg().toBuffer() })
       .catch((reason: unknown) => reason);
 
     expect(error).toBeInstanceOf(ConflictException);
@@ -297,11 +339,11 @@ describe('CatImagesService.add', () => {
     );
 
     const generated = await service.add(CAT_ID, {
-      buffer: await solid(800, 600).jpeg().toBuffer(),
+      buffer: await solidImage(800, 600).jpeg().toBuffer(),
     });
     const custom = await service.add(
       CAT_ID,
-      { buffer: await solid(800, 600).jpeg().toBuffer() },
+      { buffer: await solidImage(800, 600).jpeg().toBuffer() },
       'Nala dormint al sofà',
     );
 
@@ -314,5 +356,83 @@ describe('CatImagesService.add', () => {
       altText: 'Nala dormint al sofà',
     });
     expect(images.rows[0].imageBase).toBeNull();
+  });
+
+  describe('remove', () => {
+    const row = (id: string, displayOrder: number, base: string | null) =>
+      Object.assign(new CatImage(), {
+        id,
+        catId: CAT_ID,
+        displayOrder,
+        imageBase: base && `/uploads/cats/${base}`,
+        imageUrl: base
+          ? `/uploads/cats/${base}-1272.jpg`
+          : `/uploads/cats/${id}.jpeg`,
+      });
+
+    it('deletes the six variants of a converted photo and reorders the rest', async () => {
+      images.rows = [
+        row('a', 1, 'nala-aaaaaa'),
+        row('b', 2, 'nala-bbbbbb'),
+        row('c', 3, 'nala-cccccc'),
+      ];
+      touch(
+        ...variantNames('nala-aaaaaa'),
+        ...variantNames('nala-bbbbbb'),
+        ...variantNames('nala-cccccc'),
+      );
+
+      await service.remove(CAT_ID, 'b');
+
+      expect(files()).toEqual(
+        [...variantNames('nala-aaaaaa'), ...variantNames('nala-cccccc')].sort(),
+      );
+      expect(
+        images.rows.map(({ id, displayOrder }) => [id, displayOrder]),
+      ).toEqual([
+        ['a', 1],
+        ['c', 2],
+      ]);
+    });
+
+    it('deletes only the original of a legacy photo', async () => {
+      images.rows = [row('old', 1, null)];
+      touch('old.jpeg', 'old-480.jpg');
+
+      await service.remove(CAT_ID, 'old');
+
+      expect(files()).toEqual(['old-480.jpg']);
+      expect(images.rows).toHaveLength(0);
+    });
+
+    it('succeeds when the files no longer exist', async () => {
+      images.rows = [row('a', 1, 'nala-aaaaaa')];
+
+      await expect(service.remove(CAT_ID, 'a')).resolves.toBeUndefined();
+      expect(images.rows).toHaveLength(0);
+    });
+
+    it('does not fail the request when a file cannot be deleted', async () => {
+      const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      images.rows = [row('a', 1, 'nala-aaaaaa')];
+      touch(...variantNames('nala-aaaaaa'));
+      jest.mocked(rm).mockRejectedValue(new Error('EACCES'));
+
+      await expect(service.remove(CAT_ID, 'a')).resolves.toBeUndefined();
+
+      expect(images.rows).toHaveLength(0);
+      expect(error).toHaveBeenCalledTimes(6);
+      error.mockRestore();
+    });
+
+    it('keeps the photo and its files when the image does not exist', async () => {
+      images.rows = [row('a', 1, 'nala-aaaaaa')];
+      touch(...variantNames('nala-aaaaaa'));
+
+      await expect(service.remove(CAT_ID, 'missing')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(files()).toEqual(variantNames('nala-aaaaaa'));
+    });
   });
 });

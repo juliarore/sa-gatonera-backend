@@ -1,6 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ContactSubject } from '../../contact-requests/enums';
 import { CatStatus } from '../../cats/enums';
+import {
+  COVER_IMAGE_BASE_DESCRIPTION,
+  IMAGE_BASE_EXAMPLE,
+} from '../../cat-images/constants/image-docs.constants';
 
 export class DashboardCatDto {
   @ApiProperty({ format: 'uuid' })
@@ -23,6 +27,14 @@ export class DashboardCatDto {
     description: 'Alternative text of the cover image',
   })
   coverImageAlt: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: IMAGE_BASE_EXAMPLE,
+    description: COVER_IMAGE_BASE_DESCRIPTION,
+  })
+  coverImageBase: string | null;
 }
 
 export class DashboardUrgentCatDto extends DashboardCatDto {

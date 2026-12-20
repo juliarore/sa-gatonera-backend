@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs';
-import { readdir, rm } from 'node:fs/promises';
-import { basename, join } from 'node:path';
 import dataSource from '../data-source';
 import { CatImage } from '../../modules/cat-images/entities/cat-image.entity';
 import { CAT_UPLOADS_DIR } from '../../modules/cat-images/constants/image-storage.constants';
+import {
+  findOrphanImageFiles,
+  removeFiles,
+} from '../../modules/cat-images/utils/image-files';
 
 async function cleanUploads() {
   const confirm = process.argv.includes('--confirm');
@@ -11,7 +13,7 @@ async function cleanUploads() {
   await dataSource.initialize();
   try {
     const images = await dataSource.getRepository(CatImage).find({
-      select: { imageUrl: true },
+      select: { imageUrl: true, imageBase: true },
     });
 
     if (images.length === 0) {
@@ -25,13 +27,7 @@ async function cleanUploads() {
       return;
     }
 
-    const referenced = new Set(
-      images.map(({ imageUrl }) => basename(imageUrl)),
-    );
-    const entries = await readdir(CAT_UPLOADS_DIR, { withFileTypes: true });
-    const orphans = entries
-      .filter((entry) => entry.isFile() && !referenced.has(entry.name))
-      .map((entry) => entry.name);
+    const orphans = await findOrphanImageFiles(images);
 
     if (orphans.length === 0) {
       console.log('No unreferenced files in uploads/cats.');
@@ -46,9 +42,7 @@ async function cleanUploads() {
       return;
     }
 
-    await Promise.all(
-      orphans.map((name) => rm(join(CAT_UPLOADS_DIR, name), { force: true })),
-    );
+    await removeFiles(orphans);
     console.log(`Deleted ${orphans.length} files.`);
   } finally {
     await dataSource.destroy();

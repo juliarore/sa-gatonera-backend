@@ -191,6 +191,9 @@ describe('Cat recommendations', () => {
         gender: CatGender.FEMALE,
         coverImageUrl: null,
         coverImageAlt: null,
+        coverImageBase: null,
+        coverImageWidth: null,
+        coverImageHeight: null,
       });
     });
   });

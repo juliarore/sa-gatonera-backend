@@ -1,5 +1,4 @@
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -7,6 +6,10 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AUTH_COOKIE_NAME } from './common/constants/auth.constants';
+import {
+  UPLOADS_DIR,
+  UPLOADS_STATIC_OPTIONS,
+} from './common/constants/uploads.constants';
 import { isSwaggerEnabled } from './common/utils/swagger-enabled';
 import { parseTrustProxy } from './common/utils/trust-proxy';
 
@@ -16,9 +19,8 @@ async function bootstrap() {
   app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
   app.use(cookieParser());
 
-  const uploadsDir = join(process.cwd(), 'uploads');
-  mkdirSync(uploadsDir, { recursive: true });
-  app.useStaticAssets(uploadsDir, { prefix: '/uploads' });
+  mkdirSync(UPLOADS_DIR, { recursive: true });
+  app.useStaticAssets(UPLOADS_DIR, UPLOADS_STATIC_OPTIONS);
 
   app.enableCors({ origin: process.env.FRONTEND_URL, credentials: true });
   app.setGlobalPrefix('api');
