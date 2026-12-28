@@ -41,6 +41,10 @@ describe('adoption request mapper', () => {
     });
   });
 
+  it('returns no paired cat when the cat is adopted alone', () => {
+    expect(toAdminAdoptionRequestDetailDto(request, null).pairedCat).toBeNull();
+  });
+
   it('keeps the list cat without status', () => {
     expect(toAdminAdoptionRequestListItemDto(request).cat).toEqual({
       id: 'c1',
