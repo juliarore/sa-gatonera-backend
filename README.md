@@ -74,19 +74,19 @@ Aquest repositori conté només el backend. El frontend (Angular) és en un repo
 
 ## Variables d'entorn
 
-El fitxer `.env.example` serveix de plantilla per crear el fitxer `.env`. `DB_HOST`, `PORT` i `NODE_ENV` són opcionals i no hi surten.
+El fitxer `.env.example` serveix de plantilla per crear el fitxer `.env`. `DB_HOST`, `PORT`, `NODE_ENV` i `SWAGGER_ENABLED` són opcionals i no hi surten.
 
-| Variable                            | Descripció                                                      |
-| ----------------------------------- | --------------------------------------------------------------- |
-| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Credencials de PostgreSQL                                       |
-| `DB_HOST`, `DB_PORT`                | Adreça de la base de dades (per defecte `localhost` i `5432`)   |
-| `FRONTEND_URL`                      | Origen autoritzat del frontend (CORS)                           |
-| `JWT_SECRET`                        | Clau per signar les sessions; mínim 32 caràcters                |
-| `JWT_EXPIRES_IN`                    | Durada de la sessió (per defecte `8h`)                          |
-| `TRUST_PROXY`                       | `true` només si hi ha un servidor intermediari davant de l'API  |
-| `NODE_ENV`                          | Amb `production`, la cookie de sessió només s'envia per HTTPS   |
-| `PORT`                              | Port de l'API (per defecte `3000`)                              |
-| `SWAGGER_ENABLED`                   | Publica `/api/docs`; si no es defineix, només fora de producció |
+| Variable                            | Descripció                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Credencials de PostgreSQL                                                           |
+| `DB_HOST`, `DB_PORT`                | Adreça de la base de dades (per defecte `localhost` i `5432`)                       |
+| `FRONTEND_URL`                      | Origen autoritzat del frontend (CORS)                                               |
+| `JWT_SECRET`                        | Clau per signar les sessions; mínim 32 caràcters                                    |
+| `JWT_EXPIRES_IN`                    | Durada de la sessió (per defecte `8h`)                                              |
+| `TRUST_PROXY`                       | Nombre de proxies de confiança davant de l'API (`1` amb Caddy); sense definir, cap. |
+| `NODE_ENV`                          | Amb `production`, la cookie de sessió només s'envia per HTTPS                       |
+| `PORT`                              | Port de l'API (per defecte `3000`)                                                  |
+| `SWAGGER_ENABLED`                   | Publica `/api/docs`; si no es defineix, només fora de producció                     |
 
 ## Comandes disponibles
 
@@ -171,4 +171,4 @@ Si ha canviat el `Caddyfile`, cal afegir `docker compose --env-file .env.product
 
 La base de dades, les imatges i els certificats es guarden en volums de Docker. **No** s'ha d'executar `down -v`, perquè els esborra.
 
-El frontend crida `/api` i `/uploads` en el seu propi domini. Al repositori `sa-gatonera-frontend` cal descomentar les redireccions de `netlify.toml` i substituir `https://BACKEND_URL` per `https://` seguit del valor de `API_DOMAIN`. La cookie de sessió és `Secure` i `SameSite=Strict`, per tant el _backoffice_ necessita aquest _proxy_ i HTTPS.
+El frontend crida `/api` i `/uploads` en el seu propi domini. Al repositori `sa-gatonera-frontend`, les redireccions de `netlify.toml` ja estan actives amb el servidor real, així que no cal descomentar ni substituir res. La cookie de sessió és `Secure` i `SameSite=Strict`, per tant el _backoffice_ necessita aquest _proxy_ i HTTPS.
